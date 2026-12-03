@@ -1,0 +1,104 @@
+package com.porto.ciops.coa.pop.driftlens.database.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.porto.ciops.coa.pop.driftlens.assessment.job.AssessmentOutboxJob;
+import com.porto.ciops.coa.pop.driftlens.collection.job.CollectionExecutionJob;
+import com.porto.ciops.coa.pop.driftlens.collection.job.CollectionMaintenanceJob;
+import com.porto.ciops.coa.pop.driftlens.support.configuration.TestAuthenticationConfiguration;
+import com.porto.ciops.coa.pop.driftlens.support.database.PostgresTestDatabase;
+
+import org.junit.jupiter.api.Test;
+import org.quartz.JobKey;
+import org.quartz.Scheduler;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+@SpringBootTest(
+        properties = {
+            "spring.quartz.auto-startup=false",
+            "logging.level.root=WARN",
+            "logging.level.org.springframework=WARN"
+        })
+@Import(TestAuthenticationConfiguration.class)
+class DatabaseDeploymentTest {
+    @Autowired JdbcClient jdbc;
+    @Autowired Scheduler scheduler;
+
+    @DynamicPropertySource
+    static void database(DynamicPropertyRegistry registry) {
+        PostgresTestDatabase.configure(registry);
+    }
+
+    @Test
+    void serviceDataAndFlywayHistoryBelongToTheRequestedSchema() {
+        assertThat(jdbc.sql("SELECT current_database()").query(String.class).single())
+                .isEqualTo("pop_db");
+        assertThat(
+                        jdbc.sql(
+                                        "SELECT count(*) FROM information_schema.tables WHERE"
+                                            + " table_schema='pop_driftlens_svc' AND"
+                                            + " table_type='BASE TABLE'")
+                                .query(Long.class)
+                                .single())
+                .isEqualTo(34);
+        assertThat(
+                        jdbc.sql(
+                                        "SELECT count(*) FROM information_schema.tables WHERE"
+                                            + " table_schema='public' AND table_name IN"
+                                            + " ('entity','entity_version','qrtz_job_details','flyway_schema_history')")
+                                .query(Long.class)
+                                .single())
+                .isZero();
+    }
+
+    @Test
+    void aSingleInitialMigrationCreatesTheFinalModel() {
+        assertThat(
+                        jdbc.sql(
+                                        "SELECT script FROM pop_driftlens_svc.flyway_schema_history"
+                                            + " WHERE type='SQL' AND success ORDER BY"
+                                            + " installed_rank")
+                                .query(String.class)
+                                .list())
+                .containsExactly("V1__deploy_pop_driftlens_svc.sql");
+        assertThat(
+                        jdbc.sql("SELECT count(*) FROM pop_driftlens_svc.indicator_definition")
+                                .query(Long.class)
+                                .single())
+                .isEqualTo(13);
+        assertThat(
+                        jdbc.sql(
+                                        "SELECT count(*) FROM pg_constraint WHERE"
+                                            + " connamespace='pop_driftlens_svc'::regnamespace AND"
+                                            + " conname IN"
+                                            + " ('entity_version_no_overlap','relationship_no_overlap','uq_assessment_run','uq_rule_name')")
+                                .query(Long.class)
+                                .single())
+                .isEqualTo(4);
+    }
+
+    @Test
+    void quartzUsesTheSchemaQualifiedPersistentTables() throws Exception {
+        assertThat(scheduler.getJobDetail(JobKey.jobKey("collection-scheduler")).getJobClass())
+                .isEqualTo(CollectionMaintenanceJob.class);
+        assertThat(scheduler.getJobDetail(JobKey.jobKey("collection-worker-1")).getJobClass())
+                .isEqualTo(CollectionExecutionJob.class);
+        assertThat(scheduler.getJobDetail(JobKey.jobKey("collection-worker-2")).getJobClass())
+                .isEqualTo(CollectionExecutionJob.class);
+        assertThat(scheduler.getJobDetail(JobKey.jobKey("assessment-outbox")).getJobClass())
+                .isEqualTo(AssessmentOutboxJob.class);
+        assertThat(
+                        jdbc.sql(
+                                        "SELECT count(*) FROM pg_catalog.pg_tables WHERE"
+                                            + " schemaname='pop_driftlens_svc' AND tablename LIKE"
+                                            + " 'qrtz_%'")
+                                .query(Long.class)
+                                .single())
+                .isEqualTo(11);
+    }
+}

@@ -1,0 +1,5 @@
+.env
+.raw
+target
+*.log
+.git

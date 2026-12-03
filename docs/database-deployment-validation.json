@@ -1,0 +1,109 @@
+{
+  "validatedAt": "2026-12-03T10:53:06.284002+00:00",
+  "serverVersion": "18.6",
+  "environment": "native isolated local PostgreSQL cluster; no prior application databases modified",
+  "database": "pop_db",
+  "schema": "pop_driftlens_svc",
+  "migration": "services/pop-driftlens-svc/src/main/resources/db/migration/V1__deploy_pop_driftlens_svc.sql",
+  "migrationSha256": "147b83f2282bf735991f894db22c83a22be3757200b10505ebeaa53981a7eb53",
+  "singleTransactionSqlInstallation": {
+    "passed": true,
+    "tables": 33
+  },
+  "flywayInstallation": {
+    "passed": true,
+    "tablesIncludingHistory": 34,
+    "sqlHistory": [
+      {
+        "version": "1",
+        "script": "V1__deploy_pop_driftlens_svc.sql",
+        "checksum": -404935311,
+        "success": true
+      }
+    ]
+  },
+  "catalogComparison": {
+    "reference": "result of former V1..V10 applied in a separate isolated database",
+    "equalColumns": true,
+    "equalReferenceData": true,
+    "expectedDifferencesOnly": true,
+    "differences": {
+      "constraints": {
+        "removed": [
+          {
+            "conname": "assessment_result_change_id_rule_version_id_run_id_key",
+            "definition": "UNIQUE (change_id, rule_version_id, run_id)",
+            "table_name": "assessment_result"
+          }
+        ],
+        "added": []
+      },
+      "indexes": {
+        "removed": [
+          {
+            "indexdef": "CREATE UNIQUE INDEX assessment_result_change_id_rule_version_id_run_id_key ON assessment_result USING btree (change_id, rule_version_id, run_id)",
+            "indexname": "assessment_result_change_id_rule_version_id_run_id_key",
+            "tablename": "assessment_result"
+          }
+        ],
+        "added": []
+      }
+    }
+  },
+  "preexistingBtreeGistInPublic": {
+    "passed": true,
+    "extensionRelocated": false,
+    "unrelatedTableAndDataPreserved": true
+  },
+  "runtimePrivileges": {
+    "read_inventory": {
+      "allowed": true,
+      "expected": true
+    },
+    "close_entity_version": {
+      "allowed": true,
+      "expected": true
+    },
+    "close_relationship_version": {
+      "allowed": true,
+      "expected": true
+    },
+    "delete_expired_staging": {
+      "allowed": true,
+      "expected": true
+    },
+    "delete_quartz_trigger": {
+      "allowed": true,
+      "expected": true
+    },
+    "update_historical_payload": {
+      "allowed": false,
+      "expected": false
+    },
+    "delete_history": {
+      "allowed": false,
+      "expected": false
+    },
+    "update_flyway_history": {
+      "allowed": false,
+      "expected": false
+    },
+    "create_service_table": {
+      "allowed": false,
+      "expected": false
+    }
+  },
+  "quartz": {
+    "tables": 11,
+    "persistedJobsVerified": 4,
+    "classes": "standalone current job classes"
+  },
+  "testTotals": {
+    "tests": 41,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "productionDeploymentPerformed": false,
+  "compatibility": "fresh installations only; no automatic conversion of historical Flyway chains"
+}

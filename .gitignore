@@ -1,0 +1,7 @@
+**/target/
+.env
+.raw/
+.tools/
+*.log
+__pycache__/
+*.py[cod]

@@ -1,0 +1,144 @@
+{
+  "checkedAt": "2026-12-03T09:47:55.000065+00:00",
+  "origin": "https://wkf10640.live.dynatrace.com",
+  "results": [
+    {
+      "domain": "HOST",
+      "status": 200,
+      "responseFields": [
+        "entities",
+        "nextPageKey",
+        "pageSize",
+        "totalCount"
+      ],
+      "sampleArraySizes": {
+        "entities": 1
+      }
+    },
+    {
+      "domain": "SERVICE",
+      "status": 200,
+      "responseFields": [
+        "entities",
+        "nextPageKey",
+        "pageSize",
+        "totalCount"
+      ],
+      "sampleArraySizes": {
+        "entities": 1
+      }
+    },
+    {
+      "domain": "ACTIVE_GATE_CONFIGURATION",
+      "status": 403
+    },
+    {
+      "domain": "SCHEMAS",
+      "status": 200,
+      "responseFields": [
+        "items",
+        "totalCount"
+      ],
+      "sampleArraySizes": {
+        "items": 79
+      }
+    },
+    {
+      "domain": "MANAGEMENT_ZONE",
+      "status": 200,
+      "responseFields": [
+        "items",
+        "pageSize",
+        "totalCount"
+      ],
+      "sampleArraySizes": {
+        "items": 0
+      }
+    },
+    {
+      "domain": "SCHEMA_MANAGEMENT_ZONE",
+      "status": 403
+    },
+    {
+      "domain": "TAG",
+      "status": 200,
+      "responseFields": [
+        "items",
+        "pageSize",
+        "totalCount"
+      ],
+      "sampleArraySizes": {
+        "items": 0
+      }
+    },
+    {
+      "domain": "SCHEMA_TAG",
+      "status": 403
+    },
+    {
+      "domain": "OWNERSHIP",
+      "status": 200,
+      "responseFields": [
+        "items",
+        "nextPageKey",
+        "pageSize",
+        "totalCount"
+      ],
+      "sampleArraySizes": {
+        "items": 1
+      }
+    },
+    {
+      "domain": "SCHEMA_OWNERSHIP",
+      "status": 403
+    },
+    {
+      "domain": "SLO_CONFIGURATION",
+      "status": 200,
+      "responseFields": [
+        "items",
+        "pageSize",
+        "totalCount"
+      ],
+      "sampleArraySizes": {
+        "items": 0
+      }
+    },
+    {
+      "domain": "SCHEMA_SLO_CONFIGURATION",
+      "status": 403
+    },
+    {
+      "domain": "ALERTING_POLICY",
+      "status": 200,
+      "responseFields": [
+        "items",
+        "pageSize",
+        "totalCount"
+      ],
+      "sampleArraySizes": {
+        "items": 0
+      }
+    },
+    {
+      "domain": "SCHEMA_ALERTING_POLICY",
+      "status": 403
+    },
+    {
+      "domain": "NOTIFICATIONS",
+      "status": 200,
+      "responseFields": [
+        "items",
+        "pageSize",
+        "totalCount"
+      ],
+      "sampleArraySizes": {
+        "items": 0
+      }
+    },
+    {
+      "domain": "SCHEMA_NOTIFICATIONS",
+      "status": 403
+    }
+  ]
+}
