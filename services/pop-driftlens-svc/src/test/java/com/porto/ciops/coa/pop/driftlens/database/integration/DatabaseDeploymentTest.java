@@ -45,7 +45,7 @@ class DatabaseDeploymentTest {
                                             + " table_type='BASE TABLE'")
                                 .query(Long.class)
                                 .single())
-                .isEqualTo(34);
+                .isEqualTo(40);
         assertThat(
                         jdbc.sql(
                                         "SELECT count(*) FROM information_schema.tables WHERE"
@@ -57,7 +57,7 @@ class DatabaseDeploymentTest {
     }
 
     @Test
-    void aSingleInitialMigrationCreatesTheFinalModel() {
+    void initialMigrationAndAdditiveIdentityMigrationCreateTheFinalModel() {
         assertThat(
                         jdbc.sql(
                                         "SELECT script FROM pop_driftlens_svc.flyway_schema_history"
@@ -65,7 +65,7 @@ class DatabaseDeploymentTest {
                                             + " installed_rank")
                                 .query(String.class)
                                 .list())
-                .containsExactly("V1__deploy_pop_driftlens_svc.sql");
+                .containsExactly("V1__deploy_pop_driftlens_svc.sql", "V2__local_identity_and_rbac.sql");
         assertThat(
                         jdbc.sql("SELECT count(*) FROM pop_driftlens_svc.indicator_definition")
                                 .query(Long.class)

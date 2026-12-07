@@ -21,8 +21,6 @@ import com.porto.ciops.coa.pop.driftlens.temporalversioning.model.EntityVersion;
 import com.porto.ciops.coa.pop.driftlens.temporalversioning.repository.EntityVersionRepository;
 import com.porto.ciops.coa.pop.driftlens.temporalversioning.repository.TemporalEntityRepository;
 
-import io.micrometer.core.instrument.MeterRegistry;
-
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,7 +38,6 @@ public class TemporalVersioningService {
     private final NormalizationPolicyService policies;
     private final PayloadNormalizer normalizer;
     private final RelationshipService relationships;
-    private final MeterRegistry metrics;
 
     public TemporalVersioningService(
             TemporalEntityRepository entities,
@@ -49,8 +46,7 @@ public class TemporalVersioningService {
             OutboxRepository outbox,
             NormalizationPolicyService policies,
             PayloadNormalizer normalizer,
-            RelationshipService relationships,
-            MeterRegistry metrics) {
+            RelationshipService relationships) {
         this.entities = entities;
         this.versions = versions;
         this.changes = changes;
@@ -58,7 +54,6 @@ public class TemporalVersioningService {
         this.policies = policies;
         this.normalizer = normalizer;
         this.relationships = relationships;
-        this.metrics = metrics;
     }
 
     @Transactional
@@ -120,10 +115,7 @@ public class TemporalVersioningService {
                             scope.collection(),
                             deleted ? "DELETED" : "ACTIVE"));
             resolved.add(new ObservedEntity(entity, observation));
-            if (same) {
-                count(scope, "NO_CHANGE");
-                continue;
-            }
+            if (same) continue;
             UUID version = UUID.randomUUID(), change = UUID.randomUUID();
             boolean technical =
                     previous != null
@@ -188,7 +180,6 @@ public class TemporalVersioningService {
                             "ASSESS_CHANGE",
                             change,
                             Json.read("{}")));
-            count(scope, operation);
         }
         versions.close(closures);
         versions.insert(newVersions);
@@ -197,16 +188,6 @@ public class TemporalVersioningService {
         outbox.insert(events);
         entities.updateObservations(observed);
         relationships.apply(scope, resolved, deleted);
-    }
-
-    private void count(ObservationScope scope, String operation) {
-        metrics.counter(
-                        "driftlens.entities",
-                        "operation",
-                        operation,
-                        "domain",
-                        scope.domain().name())
-                .increment();
     }
 
     @Transactional

@@ -8,8 +8,6 @@ import com.porto.ciops.coa.pop.driftlens.provider.security.DestinationPolicy;
 import com.porto.ciops.coa.pop.driftlens.shared.serialization.Json;
 import com.sun.net.httpserver.HttpServer;
 
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-
 import org.junit.jupiter.api.Test;
 
 import java.net.*;
@@ -48,8 +46,7 @@ class HttpClientTest {
             when(destinations.validate(anyString()))
                     .thenReturn(URI.create("http://127.0.0.1:" + server.getAddress().getPort()));
             var client =
-                    new DynatraceClient(
-                            destinations, ref -> "unit-test-only", new SimpleMeterRegistry());
+                    new DynatraceClient(destinations, ref -> "unit-test-only");
             var c =
                     new CollectionContext(
                             UUID.randomUUID(),
@@ -105,8 +102,7 @@ class HttpClientTest {
             when(destinations.validate(anyString()))
                     .thenReturn(URI.create("http://127.0.0.1:" + server.getAddress().getPort()));
             var client =
-                    new DynatraceClient(
-                            destinations, ref -> "unit-test-only", new SimpleMeterRegistry());
+                    new DynatraceClient(destinations, ref -> "unit-test-only");
             var c =
                     new CollectionContext(
                             UUID.randomUUID(),

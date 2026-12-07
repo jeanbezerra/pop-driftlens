@@ -91,6 +91,29 @@ class RuntimeConfigurationTest {
     }
 
     @Test
+    void localDevelopmentCanResolveJwtConfigurationWithoutIssuer() {
+        new ApplicationContextRunner()
+                .withInitializer(new ConfigDataApplicationContextInitializer())
+                .withPropertyValues("spring.profiles.active=dev", "spring.config.import=")
+                .run(context -> assertThat(context.getEnvironment().getProperty(
+                        "spring.security.oauth2.resourceserver.jwt.issuer-uri")).isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"hml", "prd"})
+    void deployedProfilesAllowLocalAuthenticationWithoutExternalIssuer(String profile) {
+        new ApplicationContextRunner()
+                .withInitializer(new ConfigDataApplicationContextInitializer())
+                .withPropertyValues("spring.profiles.active=" + profile)
+                .run(context -> {
+                    assertThat(context.getEnvironment().getProperty("driftlens.auth.mode")).isEqualTo("local");
+                    assertThat(context.getEnvironment().getProperty("driftlens.auth.issuer")).isEqualTo("urn:driftlens");
+                    assertThat(context.getEnvironment().getProperty(
+                            "spring.security.oauth2.resourceserver.jwt.issuer-uri")).isEmpty();
+                });
+    }
+
+    @Test
     void testsRunWithJava25AndUtf8() {
         assertThat(Runtime.version().feature()).isEqualTo(25);
         assertThat(Charset.defaultCharset()).isEqualTo(StandardCharsets.UTF_8);

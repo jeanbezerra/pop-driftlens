@@ -8,7 +8,6 @@ import com.porto.ciops.coa.pop.driftlens.shared.serialization.Json;
 
 import io.github.resilience4j.circuitbreaker.*;
 import io.github.resilience4j.ratelimiter.*;
-import io.micrometer.core.instrument.MeterRegistry;
 
 import org.springframework.stereotype.Component;
 
@@ -29,14 +28,6 @@ public class DynatraceClient {
 
     private final SecretResolver secrets;
 
-    private final MeterRegistry metrics;
-
-    private final io.micrometer.observation.ObservationRegistry traces;
-
-    private final io.micrometer.tracing.Tracer tracer;
-
-    private final io.micrometer.tracing.propagation.Propagator propagator;
-
     private final HttpClient http =
             HttpClient.newBuilder()
                     .connectTimeout(Duration.ofSeconds(10))
@@ -47,59 +38,12 @@ public class DynatraceClient {
 
     private final Map<UUID, RateLimiter> limiters = new ConcurrentHashMap<>();
 
-    public DynatraceClient(
-            DestinationPolicy destinations, SecretResolver secrets, MeterRegistry metrics) {
-        this(
-                destinations,
-                secrets,
-                metrics,
-                io.micrometer.observation.ObservationRegistry.NOOP,
-                (io.micrometer.tracing.Tracer) null,
-                (io.micrometer.tracing.propagation.Propagator) null);
-    }
-
-    @org.springframework.beans.factory.annotation.Autowired
-    public DynatraceClient(
-            DestinationPolicy destinations,
-            SecretResolver secrets,
-            MeterRegistry metrics,
-            io.micrometer.observation.ObservationRegistry traces,
-            org.springframework.beans.factory.ObjectProvider<io.micrometer.tracing.Tracer> tracer,
-            org.springframework.beans.factory.ObjectProvider<
-                            io.micrometer.tracing.propagation.Propagator>
-                    propagator) {
-        this(
-                destinations,
-                secrets,
-                metrics,
-                traces,
-                tracer.getIfAvailable(),
-                propagator.getIfAvailable());
-    }
-
-    private DynatraceClient(
-            DestinationPolicy destinations,
-            SecretResolver secrets,
-            MeterRegistry metrics,
-            io.micrometer.observation.ObservationRegistry traces,
-            io.micrometer.tracing.Tracer tracer,
-            io.micrometer.tracing.propagation.Propagator propagator) {
+    public DynatraceClient(DestinationPolicy destinations, SecretResolver secrets) {
         this.destinations = destinations;
         this.secrets = secrets;
-        this.metrics = metrics;
-        this.traces = traces;
-        this.tracer = tracer;
-        this.propagator = propagator;
     }
 
     public JsonNode get(CollectionContext context, String path, Map<String, String> query) {
-        return io.micrometer.observation.Observation.createNotStarted(
-                        "driftlens.provider.request", traces)
-                .lowCardinalityKeyValue("provider", "DYNATRACE")
-                .observe(() -> request(context, path, query));
-    }
-
-    private JsonNode request(CollectionContext context, String path, Map<String, String> query) {
         if (!path.startsWith("/api/v2/") || path.contains("..") || path.contains("?"))
             throw new IllegalArgumentException("Invalid operation");
         URI origin = destinations.validate(context.baseUrl());
@@ -127,7 +71,6 @@ public class DynatraceClient {
                 () -> {
                     for (int attempt = 0; attempt < 4; attempt++) {
                         RateLimiter.waitForPermission(limiter);
-                        var sample = io.micrometer.core.instrument.Timer.start(metrics);
                         try {
                             var request =
                                     HttpRequest.newBuilder(uri)
@@ -138,23 +81,11 @@ public class DynatraceClient {
                                                     "Api-Token "
                                                             + secrets.resolve(context.secretRef()))
                                             .GET();
-                            if (tracer != null
-                                    && propagator != null
-                                    && tracer.currentSpan() != null)
-                                propagator.inject(
-                                        tracer.currentSpan().context(),
-                                        request,
-                                        (carrier, key, value) -> carrier.header(key, value));
                             var response =
                                     http.send(
                                             request.build(),
                                             HttpResponse.BodyHandlers.ofInputStream());
                             int status = response.statusCode();
-                            metrics.counter(
-                                            "driftlens.provider.calls",
-                                            "status",
-                                            Integer.toString(status))
-                                    .increment();
                             try (var body = response.body()) {
                                 if (status == 200) {
                                     byte[] bytes = body.readNBytes(10_485_761);
@@ -167,7 +98,6 @@ public class DynatraceClient {
                                 if (status != 429 && status < 500 || attempt == 3)
                                     throw new ProviderException("PROVIDER_HTTP_" + status);
                             }
-                            metrics.counter("driftlens.provider.retries").increment();
                             Duration delay =
                                     retryDelay(
                                             response.headers()
@@ -191,8 +121,6 @@ public class DynatraceClient {
                                 Thread.currentThread().interrupt();
                                 throw new ProviderException("INTERRUPTED");
                             }
-                        } finally {
-                            sample.stop(metrics.timer("driftlens.provider.duration"));
                         }
                     }
                     throw new ProviderException("PROVIDER_UNAVAILABLE");

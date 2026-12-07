@@ -12,8 +12,8 @@ import jakarta.validation.constraints.*;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-import java.net.URI;
 import java.util.*;
 
 @RestController
@@ -44,7 +44,8 @@ public class CollectionController {
                         d.config(),
                         d.intervalSeconds(),
                         d.enabled());
-        return ResponseEntity.created(URI.create("/api/v1/collections/" + id))
+        return ResponseEntity.created(ServletUriComponentsBuilder.fromCurrentContextPath()
+                        .path("/api/v1/collections/{id}").buildAndExpand(id).toUri())
                 .body(Map.of("id", id));
     }
 
@@ -97,7 +98,8 @@ public class CollectionController {
 
     private ResponseEntity<?> accepted(UUID id) {
         return ResponseEntity.accepted()
-                .location(URI.create("/api/v1/collections/executions/" + id))
+                .location(ServletUriComponentsBuilder.fromCurrentContextPath()
+                        .path("/api/v1/collections/executions/{id}").buildAndExpand(id).toUri())
                 .body(Map.of("executionId", id));
     }
 

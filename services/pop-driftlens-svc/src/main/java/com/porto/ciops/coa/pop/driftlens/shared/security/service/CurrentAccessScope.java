@@ -11,6 +11,18 @@ import java.util.*;
 
 @Component
 public class CurrentAccessScope {
+    public AccessScope forEnvironmentCreation(UUID environmentId) {
+        var scope = current();
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("LOCAL_ENVIRONMENT_ADMIN"))) {
+            var environments = new ArrayList<>(scope.environments());
+            if (!environments.contains(environmentId)) environments.add(environmentId);
+            return new AccessScope(scope.tenantId(), List.copyOf(environments), scope.subject());
+        }
+        return scope;
+    }
+
     public AccessScope current() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !(authentication.getPrincipal() instanceof Jwt jwt))

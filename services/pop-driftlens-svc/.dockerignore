@@ -1,5 +1,6 @@
 .env
 .raw
+.security
 target
 *.log
 .git

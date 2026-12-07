@@ -31,7 +31,7 @@ public class EnvironmentController {
         return Map.of(
                 "id",
                 service.save(
-                        accessScope.current(),
+                        accessScope.forEnvironmentCreation(body.id()),
                         body.id(),
                         body.tenantName(),
                         body.name(),

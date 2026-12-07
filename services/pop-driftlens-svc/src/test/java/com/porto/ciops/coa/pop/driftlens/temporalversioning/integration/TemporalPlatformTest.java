@@ -435,7 +435,9 @@ class TemporalPlatformTest {
                                                         List.of(environment.toString())))
                         .authorities(
                                 new org.springframework.security.core.authority
-                                        .SimpleGrantedAuthority("ROLE_READER"));
+                                        .SimpleGrantedAuthority("ROLE_READER"),
+                                new org.springframework.security.core.authority
+                                        .SimpleGrantedAuthority("PERM_API_READ"));
         mvc.perform(
                         org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
                                         "/api/v1/entities")
