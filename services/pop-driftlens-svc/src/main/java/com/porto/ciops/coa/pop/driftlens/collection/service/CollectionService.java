@@ -1,6 +1,7 @@
 package com.porto.ciops.coa.pop.driftlens.collection.service;
 
 import com.porto.ciops.coa.pop.driftlens.collection.model.CollectionSubmission;
+import com.porto.ciops.coa.pop.driftlens.provider.connector.ProviderCollectionCatalog;
 import com.porto.ciops.coa.pop.driftlens.collection.queue.ExecutionQueue;
 import com.porto.ciops.coa.pop.driftlens.collection.repository.CollectionDefinitionRepository;
 import com.porto.ciops.coa.pop.driftlens.collection.repository.CollectionExecutionRepository;
@@ -24,18 +25,20 @@ public class CollectionService {
     private final ExecutionQueue queue;
     private final PayloadNormalizer normalizer;
     private final AdministrativeAuditService audit;
+    private final ProviderCollectionCatalog capabilities;
 
     public CollectionService(
             CollectionDefinitionRepository definitions,
             CollectionExecutionRepository executions,
             ExecutionQueue queue,
             PayloadNormalizer normalizer,
-            AdministrativeAuditService audit) {
+            AdministrativeAuditService audit, ProviderCollectionCatalog capabilities) {
         this.definitions = definitions;
         this.executions = executions;
         this.queue = queue;
         this.normalizer = normalizer;
         this.audit = audit;
+        this.capabilities = capabilities;
     }
 
     public Map<String, Object> get(AccessScope scope, UUID id) {
@@ -54,12 +57,14 @@ public class CollectionService {
             int interval,
             boolean enabled) {
         scope.requireEnvironment(environment);
+        if (domain == DomainType.KUBERNETES && enabled) throw new IllegalArgumentException("Kubernetes is on demand");
         if (interval < 60
                 || interval > 86400
                 || !config.isObject()
                 || Json.write(config).length() > 32768) throw new IllegalArgumentException();
         if (!normalizer.sanitize(config).equals(config))
             throw new IllegalArgumentException("Secrets are not collection settings");
+        capabilities.validate(definitions.environmentProvider(scope.tenantId(), environment), domain, config);
         if (id == null) {
             id = UUID.randomUUID();
             definitions.insert(
@@ -83,6 +88,8 @@ public class CollectionService {
     @Transactional
     public UUID enqueue(AccessScope scope, UUID collection, String mode, UUID parent) {
         var definition = get(scope, collection);
+        if ("KUBERNETES".equals(definition.get("domain")))
+            throw new IllegalArgumentException("Use the Kubernetes analysis endpoint with an explicit scope");
         if (!Set.of("FULL_SYNC", "RECONCILIATION", "REPROCESSING").contains(mode))
             throw new IllegalArgumentException("Unsupported sync mode");
         if (mode.equals("REPROCESSING") && parent == null)

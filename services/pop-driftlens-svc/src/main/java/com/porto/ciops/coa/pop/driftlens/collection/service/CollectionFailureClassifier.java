@@ -11,6 +11,7 @@ public final class CollectionFailureClassifier {
 
     public static String code(Exception failure) {
         if (failure instanceof CollectionCancelledException) return "CANCELLED";
+        if (failure instanceof com.porto.ciops.coa.pop.driftlens.provider.dynatrace.kubernetes.PlatformQueryException) return failure.getMessage();
         if (failure instanceof ProviderException) return failure.getMessage();
         if (failure instanceof StaleObservationException) return "STALE_OBSERVATION";
         if (failure instanceof org.springframework.dao.DataAccessException)

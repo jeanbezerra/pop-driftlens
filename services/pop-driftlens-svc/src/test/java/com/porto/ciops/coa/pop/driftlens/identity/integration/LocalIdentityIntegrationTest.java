@@ -45,14 +45,7 @@ class LocalIdentityIntegrationTest {
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
-        String authUrl = System.getenv("JDBC_AUTH_TEST_URL");
-        if (authUrl == null) {
-            PostgresTestDatabase.configure(registry);
-        } else {
-            registry.add("spring.datasource.url", () -> authUrl);
-            registry.add("spring.datasource.username", () -> System.getenv("JDBC_TEST_USER"));
-            registry.add("spring.datasource.password", () -> System.getenv("JDBC_TEST_PASSWORD"));
-        }
+        PostgresTestDatabase.configureIdentity(registry);
     }
 
     @BeforeAll

@@ -21,18 +21,21 @@ public class CollectionWorker {
     private final CollectionReplayService replay;
     private final List<ProviderConnector> connectors;
     private final RawStore raw;
+    private final com.porto.ciops.coa.pop.driftlens.kubernetes.service.KubernetesAnalysisRunner kubernetes;
 
     public CollectionWorker(
             CollectionExecutionRepository executions,
             CollectionExecutionService lifecycle,
             CollectionReplayService replay,
             List<ProviderConnector> connectors,
-            RawStore raw) {
+            RawStore raw,
+            com.porto.ciops.coa.pop.driftlens.kubernetes.service.KubernetesAnalysisRunner kubernetes) {
         this.executions = executions;
         this.lifecycle = lifecycle;
         this.replay = replay;
         this.connectors = connectors;
         this.raw = raw;
+        this.kubernetes = kubernetes;
     }
 
     public void next() {
@@ -43,6 +46,10 @@ public class CollectionWorker {
         try (var mdc = MDC.putCloseable("collectionExecutionId", execution.toString())) {
             var context = executions.findContext(execution);
             if (!context.enabled()) throw new IllegalStateException("ENVIRONMENT_DISABLED");
+            if (context.domain() == com.porto.ciops.coa.pop.driftlens.shared.model.DomainType.KUBERNETES) {
+                kubernetes.run(execution, context);
+                return;
+            }
             var at = context.observedAt();
             if (context.mode().equals("REPROCESSING")) at = replay.prepare(execution, context);
             else collect(execution, context);

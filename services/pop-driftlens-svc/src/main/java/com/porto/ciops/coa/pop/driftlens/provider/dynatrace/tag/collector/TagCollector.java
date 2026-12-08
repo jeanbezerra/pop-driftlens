@@ -36,6 +36,11 @@ public class TagCollector implements ProviderConnector {
         return DomainType.TAG;
     }
 
+    @Override
+    public java.util.List<com.porto.ciops.coa.pop.driftlens.provider.model.CollectionField> configurationFields() {
+        return com.porto.ciops.coa.pop.driftlens.provider.dynatrace.model.DynatraceCollectionFields.entities(false);
+    }
+
     public void collect(CollectionContext c, Consumer<ProviderPage> sink) {
         reader.collect(c, "builtin:tags.auto-tagging", sink);
         for (String type : List.of("HOST", "SERVICE")) {

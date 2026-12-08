@@ -79,7 +79,7 @@ public class DynatraceClient {
                                             .header(
                                                     "Authorization",
                                                     "Api-Token "
-                                                            + secrets.resolve(context.secretRef()))
+                                                            + secrets.resolve(context.tenantId(),context.secretRef(),"DYNATRACE","API_TOKEN"))
                                             .GET();
                             var response =
                                     http.send(

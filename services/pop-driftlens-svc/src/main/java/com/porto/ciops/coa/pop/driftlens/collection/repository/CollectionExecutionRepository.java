@@ -53,7 +53,7 @@ public class CollectionExecutionRepository {
     public Map<String, Object> findDetails(UUID tenant, UUID id) {
         return jdbc.sql(
                         "SELECT"
-                            + " x.id,x.collection_id,c.environment_id,x.mode,x.status,x.requested_at,x.started_at,x.finished_at,x.pages,x.processed,x.error_code,x.complete,x.parent_execution_id"
+                            + " x.id,x.collection_id,c.environment_id,c.domain,x.mode,x.status,x.requested_at,x.started_at,x.finished_at,x.pages,x.processed,x.error_code,x.complete,x.parent_execution_id"
                             + " FROM pop_driftlens_svc.collection_execution x JOIN"
                             + " pop_driftlens_svc.collection_definition c ON c.id=x.collection_id"
                             + " WHERE x.tenant_id=:tenant AND x.id=:id")

@@ -2,12 +2,86 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DriftLens API",
-    "version": "0.0.1",
-    "description": "JWT tenant/environment isolation. Times are observations, not inferred source change times."
+    "version": "1.0.0",
+    "description": "API v1, versioned by URL at /api/v1. Breaking changes require a new major URL version. JWT tenant/environment isolation. Times are observations, not inferred source change times."
   },
   "servers": [
     {
-      "url": "/pop-driftlens-svc/api/v1"
+      "url": "/pop-driftlens-svc"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Autenticação",
+      "description": "Configuração inicial, login, sessão, logout e senha."
+    },
+    {
+      "name": "Usuários e papéis",
+      "description": "Administração dos usuários, papéis e acessos do tenant."
+    },
+    {
+      "name": "Credenciais de provedores",
+      "description": "Cadastro criptografado e metadados dos tokens; nenhuma operação revela o valor salvo."
+    },
+    {
+      "name": "Provedores e ambientes",
+      "description": "Catálogo de provedores e cadastro dos ambientes autorizados."
+    },
+    {
+      "name": "Inventário",
+      "description": "Consulta de entidades e domínios de coleta."
+    },
+    {
+      "name": "Histórico e alterações",
+      "description": "Versões, estados históricos, comparações e alterações das entidades."
+    },
+    {
+      "name": "Relacionamentos",
+      "description": "Consulta da topologia entre entidades em um instante."
+    },
+    {
+      "name": "Coletas",
+      "description": "Configuração das coletas e solicitação de sincronização."
+    },
+    {
+      "name": "Execuções de coleta",
+      "description": "Progresso, repetição e cancelamento das execuções."
+    },
+    {
+      "name": "Avaliações",
+      "description": "Resultados, regressões, melhorias e reprocessamento das avaliações."
+    },
+    {
+      "name": "Regras de avaliação",
+      "description": "Cadastro e versionamento das regras de avaliação."
+    },
+    {
+      "name": "Normalização",
+      "description": "Políticas de normalização dos dados por domínio."
+    },
+    {
+      "name": "Indicadores",
+      "description": "Definições, séries históricas e scorecards dos indicadores."
+    },
+    {
+      "name": "Kubernetes — conexão",
+      "description": "Conexão Platform e descoberta explícita de capacidades e clusters."
+    },
+    {
+      "name": "Kubernetes — análises",
+      "description": "Análises sob demanda e acompanhamento de snapshots."
+    },
+    {
+      "name": "Kubernetes — saúde",
+      "description": "Saúde explicável e métricas temporais salvas."
+    },
+    {
+      "name": "Kubernetes — evidências",
+      "description": "Inventário e eventos associados, com filtros e paginação."
+    },
+    {
+      "name": "Documentação",
+      "description": "Contrato OpenAPI da versão corrente da API."
     }
   ],
   "security": [
@@ -86,7 +160,8 @@
               "OWNERSHIP",
               "SLO_CONFIGURATION",
               "ACTIVE_GATE_CONFIGURATION",
-              "ALERTING_POLICY"
+              "ALERTING_POLICY",
+              "KUBERNETES"
             ]
           },
           "config": {
@@ -109,7 +184,7 @@
           "tenantName",
           "name",
           "baseUrl",
-          "secretRef"
+          "credentialId"
         ],
         "properties": {
           "id": {
@@ -126,9 +201,15 @@
             "type": "string",
             "format": "uri"
           },
+          "credentialId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "secretRef": {
             "type": "string",
-            "pattern": "^(env:|file:).+"
+            "deprecated": true,
+            "writeOnly": true,
+            "description": "Legacy migration compatibility only"
           }
         }
       },
@@ -191,7 +272,8 @@
                   "OWNERSHIP",
                   "SLO_CONFIGURATION",
                   "ACTIVE_GATE_CONFIGURATION",
-                  "ALERTING_POLICY"
+                  "ALERTING_POLICY",
+                  "KUBERNETES"
                 ]
               },
               "environmentId": {
@@ -480,13 +562,547 @@
             }
           }
         }
+      },
+      "CredentialSelection": {
+        "type": "object",
+        "required": [
+          "credentialId"
+        ],
+        "properties": {
+          "credentialId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CredentialRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "provider",
+          "kind",
+          "enabled"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "provider": {
+            "enum": [
+              "DYNATRACE",
+              "DATADOG",
+              "NEW_RELIC"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "API_TOKEN",
+              "PLATFORM_TOKEN",
+              "API_KEY",
+              "APPLICATION_KEY",
+              "USER_API_KEY"
+            ]
+          },
+          "secret": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "password",
+            "writeOnly": true,
+            "minLength": 10,
+            "maxLength": 16384,
+            "description": "Required on creation; null/blank on update preserves the saved token"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "CredentialMetadata": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "provider_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CredentialPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CredentialMetadata"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "KubernetesScope": {
+        "type": "object",
+        "required": [
+          "environmentId",
+          "clusterUid",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "clusterUid": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9._:-]{1,200}$"
+          },
+          "namespaces": {
+            "type": "array",
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "events": {
+            "type": "boolean",
+            "default": false
+          },
+          "stability": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "description": "One discovered cluster. Window between 5 minutes and 24 hours, not in the future. Scope is immutable per execution."
+      },
+      "KubernetesConnection": {
+        "type": "object",
+        "required": [
+          "platformUrl",
+          "credentialId"
+        ],
+        "properties": {
+          "platformUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "credentialId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Saved DYNATRACE / PLATFORM_TOKEN credential"
+          }
+        }
+      },
+      "KubernetesCoverage": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "COMPLETE",
+              "PARTIAL",
+              "EMPTY",
+              "UNAVAILABLE",
+              "SKIPPED"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "records": {
+            "type": "integer"
+          },
+          "scannedBytes": {
+            "type": "integer",
+            "description": "-1 if not reported by the provider"
+          }
+        }
+      },
+      "KubernetesTrack": {
+        "type": "object",
+        "properties": {
+          "resource": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "intervalMillis": {
+            "type": "integer"
+          },
+          "states": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "HEALTHY",
+                "ATTENTION",
+                "DEGRADED",
+                "CRITICAL",
+                "INCONCLUSIVE"
+              ]
+            }
+          }
+        }
+      },
+      "KubernetesHealth": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "coverage": {
+            "type": "string"
+          },
+          "policyVersion": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "affectedWorkloads": {
+            "type": "integer"
+          },
+          "totalWorkloads": {
+            "type": "integer"
+          },
+          "observationState": {
+            "type": "string"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KubernetesTrack"
+            }
+          }
+        }
+      },
+      "KubernetesMetric": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "workload": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "node": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string"
+          },
+          "conditionStatus": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "intervalMillis": {
+            "type": "integer"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        }
+      },
+      "KubernetesEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "objectUid": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "resource": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "workloadKind": {
+            "type": "string"
+          },
+          "workload": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "timeBasis": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "firstSeen": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSeen": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "occurrences": {
+            "type": "integer"
+          },
+          "countKnown": {
+            "type": "boolean"
+          }
+        }
+      },
+      "KubernetesResource": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "uid": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "parentUid": {
+            "type": "string"
+          },
+          "workloadKind": {
+            "type": "string"
+          },
+          "workload": {
+            "type": "string"
+          },
+          "node": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "desired": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "ready": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "KubernetesAnalysis": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "environment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/KubernetesScope"
+          },
+          "health": {
+            "$ref": "#/components/schemas/KubernetesHealth"
+          },
+          "coverage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KubernetesCoverage"
+            }
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KubernetesMetric"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KubernetesEvent"
+            }
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "KubernetesAccepted": {
+        "type": "object",
+        "required": [
+          "executionId"
+        ],
+        "properties": {
+          "executionId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "KubernetesEventPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KubernetesEvent"
+            }
+          },
+          "nextCursor": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Immutable array cursor; zero means no next page"
+          }
+        }
+      },
+      "KubernetesResourcePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KubernetesResource"
+            }
+          },
+          "nextCursor": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Immutable array cursor; zero means no next page"
+          }
+        }
       }
     }
   },
   "paths": {
-    "/auth/setup": {
+    "/api/v1/auth/setup": {
       "post": {
         "operationId": "post_auth_setup",
+        "tags": [
+          "Autenticação"
+        ],
         "summary": "Create the first administrator with the local setup code (local mode)",
         "parameters": [],
         "responses": {
@@ -594,9 +1210,12 @@
         }
       }
     },
-    "/auth/login": {
+    "/api/v1/auth/login": {
       "post": {
         "operationId": "post_auth_login",
+        "tags": [
+          "Autenticação"
+        ],
         "summary": "Authenticate with tenant, username and password (local mode)",
         "parameters": [],
         "responses": {
@@ -704,9 +1323,12 @@
         }
       }
     },
-    "/auth/me": {
+    "/api/v1/auth/me": {
       "get": {
         "operationId": "get_auth_me",
+        "tags": [
+          "Autenticação"
+        ],
         "summary": "Read current database-backed identity (local mode)",
         "parameters": [],
         "responses": {
@@ -803,9 +1425,12 @@
         }
       }
     },
-    "/auth/logout": {
+    "/api/v1/auth/logout": {
       "post": {
         "operationId": "post_auth_logout",
+        "tags": [
+          "Autenticação"
+        ],
         "summary": "Revoke all current user tokens (local mode)",
         "parameters": [],
         "responses": {
@@ -895,9 +1520,12 @@
         }
       }
     },
-    "/auth/password": {
+    "/api/v1/auth/password": {
       "put": {
         "operationId": "put_auth_password",
+        "tags": [
+          "Autenticação"
+        ],
         "summary": "Change password and revoke tokens (local mode)",
         "parameters": [],
         "responses": {
@@ -997,9 +1625,12 @@
         }
       }
     },
-    "/auth/users": {
+    "/api/v1/auth/users": {
       "get": {
         "operationId": "get_auth_users",
+        "tags": [
+          "Usuários e papéis"
+        ],
         "summary": "List up to 200 tenant users (SECURITY_MANAGE, local mode)",
         "parameters": [],
         "responses": {
@@ -1095,6 +1726,9 @@
       },
       "post": {
         "operationId": "post_auth_users",
+        "tags": [
+          "Usuários e papéis"
+        ],
         "summary": "Create tenant user with role and environment grants (SECURITY_MANAGE, local mode)",
         "parameters": [],
         "responses": {
@@ -1201,9 +1835,12 @@
         }
       }
     },
-    "/auth/users/{id}": {
+    "/api/v1/auth/users/{id}": {
       "put": {
         "operationId": "put_auth_users_id",
+        "tags": [
+          "Usuários e papéis"
+        ],
         "summary": "Update access, preserving the last administrator (SECURITY_MANAGE, local mode)",
         "parameters": [
           {
@@ -1319,9 +1956,12 @@
         }
       }
     },
-    "/auth/roles": {
+    "/api/v1/auth/roles": {
       "get": {
         "operationId": "get_auth_roles",
+        "tags": [
+          "Usuários e papéis"
+        ],
         "summary": "List migration-managed roles and permissions (SECURITY_MANAGE, local mode)",
         "parameters": [],
         "responses": {
@@ -1416,9 +2056,12 @@
         }
       }
     },
-    "/providers": {
+    "/api/v1/providers": {
       "get": {
         "operationId": "get_providers",
+        "tags": [
+          "Provedores e ambientes"
+        ],
         "summary": "List provider catalog",
         "parameters": [],
         "responses": {
@@ -1513,9 +2156,12 @@
         }
       }
     },
-    "/environments": {
+    "/api/v1/environments": {
       "get": {
         "operationId": "get_environments",
+        "tags": [
+          "Provedores e ambientes"
+        ],
         "summary": "List authorized environments",
         "parameters": [],
         "responses": {
@@ -1611,6 +2257,9 @@
       },
       "post": {
         "operationId": "post_environments",
+        "tags": [
+          "Provedores e ambientes"
+        ],
         "summary": "Register environment (ADMIN)",
         "parameters": [],
         "responses": {
@@ -1715,9 +2364,501 @@
         }
       }
     },
-    "/entities": {
+    "/api/v1/environments/{id}/credential": {
+      "put": {
+        "operationId": "put_environments_id_credential",
+        "tags": [
+          "Provedores e ambientes"
+        ],
+        "summary": "Bind a saved classic credential to the environment (ENVIRONMENT_MANAGE)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialSelection"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/credentials": {
+      "get": {
+        "operationId": "get_credentials",
+        "tags": [
+          "Credenciais de provedores"
+        ],
+        "summary": "List tenant credential metadata (ENVIRONMENT_MANAGE)",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_credentials",
+        "tags": [
+          "Credenciais de provedores"
+        ],
+        "summary": "Store an encrypted provider token (ENVIRONMENT_MANAGE)",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/credentials/{id}": {
+      "put": {
+        "operationId": "put_credentials_id",
+        "tags": [
+          "Credenciais de provedores"
+        ],
+        "summary": "Update metadata or replace the encrypted token (ENVIRONMENT_MANAGE)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/entities": {
       "get": {
         "operationId": "get_entities",
+        "tags": [
+          "Inventário"
+        ],
         "summary": "List observed inventory",
         "parameters": [
           {
@@ -1772,7 +2913,8 @@
                 "OWNERSHIP",
                 "SLO_CONFIGURATION",
                 "ACTIVE_GATE_CONFIGURATION",
-                "ALERTING_POLICY"
+                "ALERTING_POLICY",
+                "KUBERNETES"
               ]
             }
           },
@@ -1912,9 +3054,12 @@
         }
       }
     },
-    "/entities/{id}": {
+    "/api/v1/entities/{id}": {
       "get": {
         "operationId": "get_entities_id",
+        "tags": [
+          "Inventário"
+        ],
         "summary": "Read current entity",
         "parameters": [
           {
@@ -2018,9 +3163,12 @@
         }
       }
     },
-    "/domains": {
+    "/api/v1/domains": {
       "get": {
         "operationId": "get_domains",
+        "tags": [
+          "Inventário"
+        ],
         "summary": "List supported collection domains",
         "parameters": [],
         "responses": {
@@ -2115,9 +3263,12 @@
         }
       }
     },
-    "/domains/{domain}/entities": {
+    "/api/v1/domains/{domain}/entities": {
       "get": {
         "operationId": "get_domains_domain_entities",
+        "tags": [
+          "Inventário"
+        ],
         "summary": "List domain inventory",
         "parameters": [
           {
@@ -2135,7 +3286,8 @@
                 "OWNERSHIP",
                 "SLO_CONFIGURATION",
                 "ACTIVE_GATE_CONFIGURATION",
-                "ALERTING_POLICY"
+                "ALERTING_POLICY",
+                "KUBERNETES"
               ]
             }
           },
@@ -2312,9 +3464,12 @@
         }
       }
     },
-    "/entities/{id}/versions": {
+    "/api/v1/entities/{id}/versions": {
       "get": {
         "operationId": "get_entities_id_versions",
+        "tags": [
+          "Histórico e alterações"
+        ],
         "summary": "Read version history",
         "parameters": [
           {
@@ -2439,9 +3594,12 @@
         }
       }
     },
-    "/entities/{id}/versions/{version}": {
+    "/api/v1/entities/{id}/versions/{version}": {
       "get": {
         "operationId": "get_entities_id_versions_version",
+        "tags": [
+          "Histórico e alterações"
+        ],
         "summary": "Read numbered version",
         "parameters": [
           {
@@ -2554,9 +3712,12 @@
         }
       }
     },
-    "/entities/{id}/state": {
+    "/api/v1/entities/{id}/state": {
       "get": {
         "operationId": "get_entities_id_state",
+        "tags": [
+          "Histórico e alterações"
+        ],
         "summary": "Read state in half-open validity interval",
         "parameters": [
           {
@@ -2669,9 +3830,12 @@
         }
       }
     },
-    "/entities/{id}/relationships": {
+    "/api/v1/entities/{id}/relationships": {
       "get": {
         "operationId": "get_entities_id_relationships",
+        "tags": [
+          "Relacionamentos"
+        ],
         "summary": "Read topology at an observation time",
         "parameters": [
           {
@@ -2806,9 +3970,12 @@
         }
       }
     },
-    "/entities/{id}/compare": {
+    "/api/v1/entities/{id}/compare": {
       "get": {
         "operationId": "get_entities_id_compare",
+        "tags": [
+          "Histórico e alterações"
+        ],
         "summary": "Compare a complete pair of versions OR a complete pair of dates",
         "parameters": [
           {
@@ -2946,9 +4113,12 @@
         }
       }
     },
-    "/domains/{domain}/compare": {
+    "/api/v1/domains/{domain}/compare": {
       "get": {
         "operationId": "get_domains_domain_compare",
+        "tags": [
+          "Histórico e alterações"
+        ],
         "summary": "Compare domain states",
         "parameters": [
           {
@@ -2966,7 +4136,8 @@
                 "OWNERSHIP",
                 "SLO_CONFIGURATION",
                 "ACTIVE_GATE_CONFIGURATION",
-                "ALERTING_POLICY"
+                "ALERTING_POLICY",
+                "KUBERNETES"
               ]
             }
           },
@@ -3103,9 +4274,12 @@
         }
       }
     },
-    "/changes": {
+    "/api/v1/changes": {
       "get": {
         "operationId": "get_changes",
+        "tags": [
+          "Histórico e alterações"
+        ],
         "summary": "List changes (UUID keyset order)",
         "parameters": [
           {
@@ -3160,7 +4334,8 @@
                 "OWNERSHIP",
                 "SLO_CONFIGURATION",
                 "ACTIVE_GATE_CONFIGURATION",
-                "ALERTING_POLICY"
+                "ALERTING_POLICY",
+                "KUBERNETES"
               ]
             }
           },
@@ -3317,9 +4492,12 @@
         }
       }
     },
-    "/entities/{id}/changes": {
+    "/api/v1/entities/{id}/changes": {
       "get": {
         "operationId": "get_entities_id_changes",
+        "tags": [
+          "Histórico e alterações"
+        ],
         "summary": "List changes (UUID keyset order)",
         "parameters": [
           {
@@ -3382,7 +4560,8 @@
                 "OWNERSHIP",
                 "SLO_CONFIGURATION",
                 "ACTIVE_GATE_CONFIGURATION",
-                "ALERTING_POLICY"
+                "ALERTING_POLICY",
+                "KUBERNETES"
               ]
             }
           },
@@ -3539,9 +4718,12 @@
         }
       }
     },
-    "/entities/{id}/timeline": {
+    "/api/v1/entities/{id}/timeline": {
       "get": {
         "operationId": "get_entities_id_timeline",
+        "tags": [
+          "Histórico e alterações"
+        ],
         "summary": "List changes (UUID keyset order)",
         "parameters": [
           {
@@ -3604,7 +4786,8 @@
                 "OWNERSHIP",
                 "SLO_CONFIGURATION",
                 "ACTIVE_GATE_CONFIGURATION",
-                "ALERTING_POLICY"
+                "ALERTING_POLICY",
+                "KUBERNETES"
               ]
             }
           },
@@ -3761,9 +4944,12 @@
         }
       }
     },
-    "/changes/{id}": {
+    "/api/v1/changes/{id}": {
       "get": {
         "operationId": "get_changes_id",
+        "tags": [
+          "Histórico e alterações"
+        ],
         "summary": "Read patch and relationship contexts",
         "parameters": [
           {
@@ -3867,9 +5053,12 @@
         }
       }
     },
-    "/entities/{id}/deletion-confirmations": {
+    "/api/v1/entities/{id}/deletion-confirmations": {
       "post": {
         "operationId": "post_entities_id_deletion_confirmations",
+        "tags": [
+          "Histórico e alterações"
+        ],
         "summary": "Confirm logical deletion after missing tolerance (ADMIN)",
         "parameters": [
           {
@@ -3978,10 +5167,13 @@
         }
       }
     },
-    "/collections": {
+    "/api/v1/collections": {
       "get": {
         "operationId": "get_collections",
-        "summary": "List collection definitions",
+        "tags": [
+          "Coletas"
+        ],
+        "summary": "Search collections with scheduling and latest execution details",
         "parameters": [
           {
             "name": "cursor",
@@ -4001,6 +5193,78 @@
               "minimum": 1,
               "maximum": 500,
               "default": 100
+            }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "HOST",
+                "SERVICE",
+                "MONITORING_CONFIGURATION",
+                "MANAGEMENT_ZONE",
+                "TAG",
+                "OWNERSHIP",
+                "SLO_CONFIGURATION",
+                "ACTIVE_GATE_CONFIGURATION",
+                "ALERTING_POLICY",
+                "KUBERNETES"
+              ]
+            }
+          },
+          {
+            "name": "enabled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "lastStatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "QUEUED",
+                "RUNNING",
+                "COMPLETED",
+                "PARTIALLY_COMPLETED",
+                "FAILED",
+                "CANCELLED",
+                "NEVER_RUN"
+              ]
             }
           }
         ],
@@ -4099,6 +5363,9 @@
       },
       "post": {
         "operationId": "post_collections",
+        "tags": [
+          "Coletas"
+        ],
         "summary": "Create collection",
         "parameters": [],
         "responses": {
@@ -4203,9 +5470,12 @@
         }
       }
     },
-    "/collections/{id}": {
+    "/api/v1/collections/{id}": {
       "get": {
         "operationId": "get_collections_id",
+        "tags": [
+          "Coletas"
+        ],
         "summary": "Read authorized collection",
         "parameters": [
           {
@@ -4310,6 +5580,9 @@
       },
       "put": {
         "operationId": "put_collections_id",
+        "tags": [
+          "Coletas"
+        ],
         "summary": "Update idle collection",
         "parameters": [
           {
@@ -4423,9 +5696,12 @@
         }
       }
     },
-    "/collections/{id}/sync": {
+    "/api/v1/collections/{id}/sync": {
       "post": {
         "operationId": "post_collections_id_sync",
+        "tags": [
+          "Coletas"
+        ],
         "summary": "Queue synchronization",
         "parameters": [
           {
@@ -4539,9 +5815,12 @@
         }
       }
     },
-    "/collections/executions": {
+    "/api/v1/collections/executions": {
       "get": {
         "operationId": "get_collections_executions",
+        "tags": [
+          "Execuções de coleta"
+        ],
         "summary": "List executions",
         "parameters": [
           {
@@ -4659,9 +5938,12 @@
         }
       }
     },
-    "/collections/executions/{id}": {
+    "/api/v1/collections/executions/{id}": {
       "get": {
         "operationId": "get_collections_executions_id",
+        "tags": [
+          "Execuções de coleta"
+        ],
         "summary": "Read execution progress",
         "parameters": [
           {
@@ -4765,9 +6047,12 @@
         }
       }
     },
-    "/collections/executions/{id}/retry": {
+    "/api/v1/collections/executions/{id}/retry": {
       "post": {
         "operationId": "post_collections_executions_id_retry",
+        "tags": [
+          "Execuções de coleta"
+        ],
         "summary": "Retry execution",
         "parameters": [
           {
@@ -4871,9 +6156,12 @@
         }
       }
     },
-    "/collections/executions/{id}/cancel": {
+    "/api/v1/collections/executions/{id}/cancel": {
       "post": {
         "operationId": "post_collections_executions_id_cancel",
+        "tags": [
+          "Execuções de coleta"
+        ],
         "summary": "Cancel execution",
         "parameters": [
           {
@@ -4977,9 +6265,12 @@
         }
       }
     },
-    "/assessments": {
+    "/api/v1/assessments": {
       "get": {
         "operationId": "get_assessments",
+        "tags": [
+          "Avaliações"
+        ],
         "summary": "List historical assessments",
         "parameters": [
           {
@@ -5105,9 +6396,12 @@
         }
       }
     },
-    "/regressions": {
+    "/api/v1/regressions": {
       "get": {
         "operationId": "get_regressions",
+        "tags": [
+          "Avaliações"
+        ],
         "summary": "List historical assessments",
         "parameters": [
           {
@@ -5225,9 +6519,12 @@
         }
       }
     },
-    "/improvements": {
+    "/api/v1/improvements": {
       "get": {
         "operationId": "get_improvements",
+        "tags": [
+          "Avaliações"
+        ],
         "summary": "List historical assessments",
         "parameters": [
           {
@@ -5345,9 +6642,12 @@
         }
       }
     },
-    "/assessments/reprocess": {
+    "/api/v1/assessments/reprocess": {
       "post": {
         "operationId": "post_assessments_reprocess",
+        "tags": [
+          "Avaliações"
+        ],
         "summary": "Queue historical reassessment page (ADMIN)",
         "parameters": [
           {
@@ -5463,9 +6763,12 @@
         }
       }
     },
-    "/assessment-rules": {
+    "/api/v1/assessment-rules": {
       "get": {
         "operationId": "get_assessment_rules",
+        "tags": [
+          "Regras de avaliação"
+        ],
         "summary": "List rules",
         "parameters": [
           {
@@ -5584,6 +6887,9 @@
       },
       "post": {
         "operationId": "post_assessment_rules",
+        "tags": [
+          "Regras de avaliação"
+        ],
         "summary": "Create versioned rule (ADMIN)",
         "parameters": [],
         "responses": {
@@ -5688,9 +6994,12 @@
         }
       }
     },
-    "/assessment-rules/{id}": {
+    "/api/v1/assessment-rules/{id}": {
       "put": {
         "operationId": "put_assessment_rules_id",
+        "tags": [
+          "Regras de avaliação"
+        ],
         "summary": "Append rule version (ADMIN)",
         "parameters": [
           {
@@ -5804,9 +7113,12 @@
         }
       }
     },
-    "/assessment-rules/{id}/versions": {
+    "/api/v1/assessment-rules/{id}/versions": {
       "get": {
         "operationId": "get_assessment_rules_id_versions",
+        "tags": [
+          "Regras de avaliação"
+        ],
         "summary": "List immutable rule versions",
         "parameters": [
           {
@@ -5932,9 +7244,12 @@
         }
       }
     },
-    "/normalization-policies/{domain}": {
+    "/api/v1/normalization-policies/{domain}": {
       "get": {
         "operationId": "get_normalization_policies_domain",
+        "tags": [
+          "Normalização"
+        ],
         "summary": "Read normalization policies",
         "parameters": [
           {
@@ -5952,7 +7267,8 @@
                 "OWNERSHIP",
                 "SLO_CONFIGURATION",
                 "ACTIVE_GATE_CONFIGURATION",
-                "ALERTING_POLICY"
+                "ALERTING_POLICY",
+                "KUBERNETES"
               ]
             }
           }
@@ -6050,6 +7366,9 @@
       },
       "post": {
         "operationId": "post_normalization_policies_domain",
+        "tags": [
+          "Normalização"
+        ],
         "summary": "Create immutable normalization policy (ADMIN)",
         "parameters": [
           {
@@ -6067,7 +7386,8 @@
                 "OWNERSHIP",
                 "SLO_CONFIGURATION",
                 "ACTIVE_GATE_CONFIGURATION",
-                "ALERTING_POLICY"
+                "ALERTING_POLICY",
+                "KUBERNETES"
               ]
             }
           }
@@ -6174,9 +7494,12 @@
         }
       }
     },
-    "/indicators": {
+    "/api/v1/indicators": {
       "get": {
         "operationId": "get_indicators",
+        "tags": [
+          "Indicadores"
+        ],
         "summary": "Read indicator formulas and units",
         "parameters": [],
         "responses": {
@@ -6271,9 +7594,12 @@
         }
       }
     },
-    "/indicators/{id}/history": {
+    "/api/v1/indicators/{id}/history": {
       "get": {
         "operationId": "get_indicators_id_history",
+        "tags": [
+          "Indicadores"
+        ],
         "summary": "Read bounded historical indicator series",
         "parameters": [
           {
@@ -6415,9 +7741,12 @@
         }
       }
     },
-    "/scorecards": {
+    "/api/v1/scorecards": {
       "get": {
         "operationId": "get_scorecards",
+        "tags": [
+          "Indicadores"
+        ],
         "summary": "Read latest known indicators at date",
         "parameters": [
           {
@@ -6522,9 +7851,12 @@
         }
       }
     },
-    "/openapi": {
+    "/api/v1/openapi": {
       "get": {
         "operationId": "get_openapi",
+        "tags": [
+          "Documentação"
+        ],
         "summary": "Read this OpenAPI contract",
         "parameters": [],
         "responses": {
@@ -6618,6 +7950,1473 @@
           }
         },
         "security": []
+      }
+    },
+    "/api/v1/kubernetes/environments/{id}/capabilities": {
+      "get": {
+        "operationId": "get_kubernetes_environments_id_capabilities",
+        "tags": [
+          "Kubernetes — conexão"
+        ],
+        "summary": "Read saved capabilities; does not query Dynatrace",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/kubernetes/environments/{id}/connection": {
+      "put": {
+        "operationId": "put_kubernetes_environments_id_connection",
+        "tags": [
+          "Kubernetes — conexão"
+        ],
+        "summary": "Configure allowed Platform origin and saved Platform credential (ENVIRONMENT_MANAGE)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KubernetesConnection"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/kubernetes/environments/{id}/discover": {
+      "post": {
+        "operationId": "post_kubernetes_environments_id_discover",
+        "tags": [
+          "Kubernetes — conexão"
+        ],
+        "summary": "Explicitly discover clusters, metrics and event access with bounded queries",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/kubernetes/environments/{id}/namespaces": {
+      "post": {
+        "operationId": "post_kubernetes_environments_id_namespaces",
+        "tags": [
+          "Kubernetes — conexão"
+        ],
+        "summary": "Explicitly query namespaces of one cluster",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "clusterUid",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/kubernetes/analyses": {
+      "post": {
+        "operationId": "post_kubernetes_analyses",
+        "tags": [
+          "Kubernetes — análises"
+        ],
+        "summary": "Queue a bounded on-demand Kubernetes analysis",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Accepted; follow Location for execution status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KubernetesScope"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "get_kubernetes_analyses",
+        "tags": [
+          "Kubernetes — análises"
+        ],
+        "summary": "List authorized analyses with immutable scopes and health",
+        "parameters": [
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/kubernetes/analyses/{id}": {
+      "get": {
+        "operationId": "get_kubernetes_analyses_id",
+        "tags": [
+          "Kubernetes — análises"
+        ],
+        "summary": "Read execution and saved evidence without querying the provider",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesAnalysis"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/kubernetes/analyses/{id}/cancel": {
+      "post": {
+        "operationId": "post_kubernetes_analyses_id_cancel",
+        "tags": [
+          "Kubernetes — análises"
+        ],
+        "summary": "Cancel queued or running analysis",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted; follow Location for execution status",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/kubernetes/analyses/{id}/health": {
+      "get": {
+        "operationId": "get_kubernetes_analyses_id_health",
+        "tags": [
+          "Kubernetes — saúde"
+        ],
+        "summary": "Read versioned health assessment and timeline",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesHealth"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/kubernetes/analyses/{id}/metrics": {
+      "get": {
+        "operationId": "get_kubernetes_analyses_id_metrics",
+        "tags": [
+          "Kubernetes — saúde"
+        ],
+        "summary": "Read bounded metric series with missing samples preserved",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/kubernetes/analyses/{id}/inventory": {
+      "get": {
+        "operationId": "get_kubernetes_analyses_id_inventory",
+        "tags": [
+          "Kubernetes — evidências"
+        ],
+        "summary": "Search saved inventory evidence",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "namespace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 63
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            }
+          },
+          {
+            "name": "resource",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 253
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesResourcePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/kubernetes/analyses/{id}/events": {
+      "get": {
+        "operationId": "get_kubernetes_analyses_id_events",
+        "tags": [
+          "Kubernetes — evidências"
+        ],
+        "summary": "Search saved events evidence",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "namespace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 63
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            }
+          },
+          {
+            "name": "resource",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 253
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesEventPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem response",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     }
   }

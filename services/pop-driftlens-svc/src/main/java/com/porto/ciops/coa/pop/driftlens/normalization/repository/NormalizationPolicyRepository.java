@@ -56,7 +56,7 @@ public class NormalizationPolicyRepository {
     public List<Map<String, Object>> findByDomain(UUID tenant, DomainType domain) {
         return jdbc.sql(
                         "SELECT"
-                            + " id,domain,version,included_paths::text,excluded_paths::text,created_at"
+                            + " id,domain,version,included_paths::text,excluded_paths::text,timestamp_paths::text,unordered_paths::text,created_at"
                             + " FROM pop_driftlens_svc.normalization_policy WHERE tenant_id=:tenant"
                             + " AND domain=:domain ORDER BY created_at DESC,id DESC LIMIT 100")
                 .param("tenant", tenant)

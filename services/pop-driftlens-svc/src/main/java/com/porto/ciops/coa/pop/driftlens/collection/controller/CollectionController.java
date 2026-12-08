@@ -2,6 +2,7 @@ package com.porto.ciops.coa.pop.driftlens.collection.controller;
 
 import com.porto.ciops.coa.pop.driftlens.collection.dto.CollectionDefinitionRequest;
 import com.porto.ciops.coa.pop.driftlens.collection.dto.SyncRequest;
+import com.porto.ciops.coa.pop.driftlens.collection.model.CollectionFilter;
 import com.porto.ciops.coa.pop.driftlens.collection.service.CollectionQueryService;
 import com.porto.ciops.coa.pop.driftlens.collection.service.CollectionService;
 import com.porto.ciops.coa.pop.driftlens.shared.pagination.CursorPage;
@@ -105,9 +106,10 @@ public class CollectionController {
 
     @GetMapping
     public CursorPage list(
+            @ModelAttribute CollectionFilter filter,
             @RequestParam(required = false) UUID cursor,
             @RequestParam(defaultValue = "100") int limit) {
-        return queries.collections(accessScope.current(), cursor, limit);
+        return queries.collections(accessScope.current(), filter, cursor, limit);
     }
 
     @GetMapping("/executions")

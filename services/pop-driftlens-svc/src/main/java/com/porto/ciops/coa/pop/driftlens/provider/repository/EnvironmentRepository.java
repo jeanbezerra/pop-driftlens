@@ -39,9 +39,9 @@ public class EnvironmentRepository {
 
     public List<Map<String, Object>> findAuthorized(AccessScope scope) {
         return jdbc.sql(
-                        "SELECT id,provider_id,name,base_url,enabled FROM"
-                            + " pop_driftlens_svc.provider_environment WHERE tenant_id=:tenant AND"
-                            + " id IN (:ids) ORDER BY id LIMIT 500")
+                        "SELECT e.id,e.provider_id,e.name,e.base_url,e.enabled,c.id AS credential_id,c.name AS credential_name FROM"
+                            + " pop_driftlens_svc.provider_environment e LEFT JOIN pop_driftlens_svc.provider_credential c ON c.tenant_id=e.tenant_id AND e.secret_ref=concat('db:',c.id::text) WHERE e.tenant_id=:tenant AND"
+                            + " e.id IN (:ids) ORDER BY e.id LIMIT 500")
                 .param("tenant", scope.tenantId())
                 .param(
                         "ids",

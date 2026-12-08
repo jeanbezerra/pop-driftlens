@@ -27,6 +27,11 @@ public class MonitoringCollector implements ProviderConnector {
         return DomainType.MONITORING_CONFIGURATION;
     }
 
+    @Override
+    public java.util.List<com.porto.ciops.coa.pop.driftlens.provider.model.CollectionField> configurationFields() {
+        return com.porto.ciops.coa.pop.driftlens.provider.dynatrace.model.DynatraceCollectionFields.monitoring();
+    }
+
     public void collect(CollectionContext c, Consumer<ProviderPage> sink) {
         var schemas = c.config().path("schemas");
         if (!schemas.isArray() || schemas.isEmpty())

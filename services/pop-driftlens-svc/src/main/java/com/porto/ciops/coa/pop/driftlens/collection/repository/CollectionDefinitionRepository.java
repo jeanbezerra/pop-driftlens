@@ -29,6 +29,11 @@ public class CollectionDefinitionRepository {
                 .singleRow();
     }
 
+    public String environmentProvider(UUID tenant, UUID environment) {
+        return jdbc.sql("SELECT provider_id FROM pop_driftlens_svc.provider_environment WHERE tenant_id=:tenant AND id=:id")
+                .param("tenant", tenant).param("id", environment).query(String.class).single();
+    }
+
     public void lock(UUID id) {
         jdbc.sql("SELECT id FROM pop_driftlens_svc.collection_definition WHERE id=:id FOR UPDATE")
                 .param("id", id)
@@ -87,7 +92,7 @@ public class CollectionDefinitionRepository {
                         "SELECT c.id,c.tenant_id,c.config::text FROM"
                             + " pop_driftlens_svc.collection_definition c JOIN"
                             + " pop_driftlens_svc.provider_environment e ON e.id=c.environment_id"
-                            + " WHERE c.enabled AND e.enabled AND c.next_run_at<=now() AND NOT"
+                            + " WHERE c.domain<>'KUBERNETES' AND c.enabled AND e.enabled AND c.next_run_at<=now() AND NOT"
                             + " EXISTS(SELECT 1 FROM pop_driftlens_svc.collection_execution x WHERE"
                             + " x.collection_id=c.id AND x.status IN"
                             + " ('QUEUED','RUNNING','PENDING')) ORDER BY c.next_run_at,c.id LIMIT"

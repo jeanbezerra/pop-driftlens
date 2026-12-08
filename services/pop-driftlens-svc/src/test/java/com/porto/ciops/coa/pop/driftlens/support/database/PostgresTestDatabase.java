@@ -1,27 +1,34 @@
 package com.porto.ciops.coa.pop.driftlens.support.database;
 
 import org.springframework.test.context.DynamicPropertyRegistry;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-
+/** Explicit connections to dedicated integration-test databases; never the application database. */
 public final class PostgresTestDatabase {
-    private static PostgreSQLContainer container;
-
     private PostgresTestDatabase() {}
 
-    public static synchronized void configure(DynamicPropertyRegistry registry) {
-        String url = System.getenv("JDBC_TEST_URL");
-        if (url == null) {
-            if (container == null) {
-                container = new PostgreSQLContainer("postgres:18.6").withDatabaseName("pop_db");
-                container.start();
-            }
-            registry.add("spring.datasource.url", container::getJdbcUrl);
-            registry.add("spring.datasource.username", container::getUsername);
-            registry.add("spring.datasource.password", container::getPassword);
-        } else {
-            registry.add("spring.datasource.url", () -> url);
-            registry.add("spring.datasource.username", () -> System.getenv("JDBC_TEST_USER"));
-            registry.add("spring.datasource.password", () -> System.getenv("JDBC_TEST_PASSWORD"));
+    public static void configure(DynamicPropertyRegistry registry) {
+        configure(registry, "JDBC_TEST_URL");
+    }
+
+    public static void configureIdentity(DynamicPropertyRegistry registry) {
+        configure(registry, "JDBC_AUTH_TEST_URL");
+    }
+
+    private static void configure(DynamicPropertyRegistry registry, String urlVariable) {
+        String url = required(urlVariable);
+        String user = required("JDBC_TEST_USER");
+        String password = required("JDBC_TEST_PASSWORD");
+        registry.add("spring.datasource.url", () -> url);
+        registry.add("spring.datasource.username", () -> user);
+        registry.add("spring.datasource.password", () -> password);
+    }
+
+    private static String required(String variable) {
+        String value = System.getenv(variable);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("Integration tests require " + variable
+                    + " for a dedicated PostgreSQL 18 database."
+                    + " The default build needs no database; omit -Pintegration-tests.");
         }
+        return value;
     }
 }

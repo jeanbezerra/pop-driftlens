@@ -34,6 +34,11 @@ public class HostCollector implements ProviderConnector {
         return DomainType.HOST;
     }
 
+    @Override
+    public java.util.List<com.porto.ciops.coa.pop.driftlens.provider.model.CollectionField> configurationFields() {
+        return com.porto.ciops.coa.pop.driftlens.provider.dynatrace.model.DynatraceCollectionFields.entities(true);
+    }
+
     public void collect(CollectionContext c, Consumer<ProviderPage> sink) {
         var ownership = directory.load(c);
         ContractPages.collect(
