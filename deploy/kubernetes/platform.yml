@@ -5,6 +5,7 @@ metadata:
 data:
   SPRING_PROFILES_ACTIVE: prd
   DATABASE_URL: jdbc:postgresql://postgres:5432/pop_db?currentSchema=pop_driftlens_svc
+  AUTH_MODE: local
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -15,6 +16,16 @@ spec:
   resources:
     requests:
       storage: 20Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: driftlens-security
+spec:
+  accessModes: [ReadWriteMany]
+  resources:
+    requests:
+      storage: 1Gi
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -50,8 +61,15 @@ spec:
             - secretRef:
                 name: driftlens-runtime
           env:
+            - name: CREDENTIAL_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: driftlens-runtime
+                  key: CREDENTIAL_ENCRYPTION_KEY
             - name: RAW_DIRECTORY
               value: /app/raw
+            - name: AUTH_DIRECTORY
+              value: /app/security/identity
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:MaxRAMPercentage=70"
           resources:
@@ -68,27 +86,32 @@ spec:
               drop: [ALL]
           startupProbe:
             httpGet:
-              path: /actuator/health/liveness
+              path: /pop-driftlens-svc/actuator/health/liveness
               port: 8080
             periodSeconds: 5
             failureThreshold: 60
           readinessProbe:
             httpGet:
-              path: /actuator/health/readiness
+              path: /pop-driftlens-svc/actuator/health/readiness
               port: 8080
           livenessProbe:
             httpGet:
-              path: /actuator/health/liveness
+              path: /pop-driftlens-svc/actuator/health/liveness
               port: 8080
           volumeMounts:
             - name: raw
               mountPath: /app/raw
+            - name: security
+              mountPath: /app/security
             - name: temp
               mountPath: /tmp
       volumes:
         - name: raw
           persistentVolumeClaim:
             claimName: driftlens-raw
+        - name: security
+          persistentVolumeClaim:
+            claimName: driftlens-security
         - name: temp
           emptyDir:
             sizeLimit: 256Mi
@@ -116,7 +139,7 @@ spec:
     - host: driftlens.example.com
       http:
         paths:
-          - path: /
+          - path: /pop-driftlens-svc
             pathType: Prefix
             backend:
               service:

@@ -39,8 +39,20 @@ public class EnvironmentRepository {
 
     public List<Map<String, Object>> findAuthorized(AccessScope scope) {
         return jdbc.sql(
-                        "SELECT e.id,e.provider_id,e.name,e.base_url,e.enabled,c.id AS credential_id,c.name AS credential_name FROM"
-                            + " pop_driftlens_svc.provider_environment e LEFT JOIN pop_driftlens_svc.provider_credential c ON c.tenant_id=e.tenant_id AND e.secret_ref=concat('db:',c.id::text) WHERE e.tenant_id=:tenant AND"
+                        "SELECT e.id,e.provider_id,e.name,e.base_url,e.enabled,c.id AS credential_id,c.name AS credential_name,"
+                            + " coalesce(e.enabled AND e.provider_id='DYNATRACE' AND ((k.environment_id IS NULL AND CASE"
+                            + " WHEN e.secret_ref LIKE 'db:%' THEN coalesce(c.enabled AND (c.expires_at IS NULL OR c.expires_at>now())"
+                            + " AND c.provider_id='DYNATRACE' AND c.kind='API_TOKEN',false) ELSE coalesce(e.secret_ref LIKE 'env:%',false) END)"
+                            + " OR (k.environment_id IS NOT NULL AND CASE WHEN jsonb_typeof(k.catalog->'clusters')='array'"
+                            + " THEN jsonb_array_length(k.catalog->'clusters')>0 ELSE false END AND"
+                            + " CASE WHEN k.secret_ref LIKE 'db:%' THEN coalesce(pc.enabled AND"
+                            + " (pc.expires_at IS NULL OR pc.expires_at>now()) AND pc.provider_id='DYNATRACE'"
+                            + " AND pc.kind='PLATFORM_TOKEN',false) ELSE true END)),false) AS kubernetes_ready FROM"
+                            + " pop_driftlens_svc.provider_environment e LEFT JOIN pop_driftlens_svc.provider_credential c"
+                            + " ON c.tenant_id=e.tenant_id AND e.secret_ref=concat('db:',c.id::text)"
+                            + " LEFT JOIN pop_driftlens_svc.kubernetes_connection k ON k.tenant_id=e.tenant_id AND k.environment_id=e.id"
+                            + " LEFT JOIN pop_driftlens_svc.provider_credential pc ON pc.tenant_id=k.tenant_id AND k.secret_ref=concat('db:',pc.id::text)"
+                            + " WHERE e.tenant_id=:tenant AND"
                             + " e.id IN (:ids) ORDER BY e.id LIMIT 500")
                 .param("tenant", scope.tenantId())
                 .param(

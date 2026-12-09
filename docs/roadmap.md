@@ -1,5 +1,9 @@
 # Implementação de plataforma de replicação e versionamento temporal de dados de observabilidade — Dynatrace
 
+## Roadmaps de novas funcionalidades
+
+- [Saúde Kubernetes via Dynatrace: clusters, namespaces, workloads e timelines](roadmap-kubernetes-health.md) — pesquisa e plano incremental de 08/12/2026; implementação pendente.
+
 ## 1. Contexto e objetivo
 
 Atue como um arquiteto de software sênior, especialista em Java 25, Spring Boot 4, PostgreSQL, arquitetura de dados, sistemas distribuídos, observabilidade corporativa e Dynatrace SaaS.
@@ -36,9 +40,8 @@ Utilize as seguintes tecnologias e padrões:
 - Spring Security OAuth2 Resource Server.
 - Resilience4j.
 - Quartz Scheduler com persistência JDBC.
-- Spring Boot Actuator.
-- Micrometer e OpenTelemetry.
-- JUnit e Testcontainers.
+- Health checks do Spring Boot e logs locais.
+- JUnit, Surefire e Failsafe para integração opcional.
 - Maven.
 - OpenAPI.
 - Docker e Kubernetes.
@@ -66,7 +69,7 @@ A implementação deverá respeitar:
 - Resiliência operacional.
 - Segurança por padrão.
 - Extensibilidade.
-- Observabilidade nativa.
+- Operação básica com logs e health checks.
 - Consistência transacional.
 - Processamento assíncrono.
 - Isolamento entre provedores e ambientes.
@@ -1220,50 +1223,17 @@ Utilizar queries parametrizadas, inclusive em Native SQL.
 
 Avaliar Row-Level Security no PostgreSQL como mecanismo complementar de isolamento, considerando os impactos sobre pools de conexão e propagação de contexto.
 
-## 22. Observabilidade da própria plataforma
+## 22. Operação básica da plataforma
 
-Instrumentar a aplicação com OpenTelemetry, Micrometer e Actuator.
+Escopo simplificado em 2026-12-07: manter logs locais e endpoints de health, liveness e readiness. Readiness deve verificar a conexão com PostgreSQL. Uma indisponibilidade temporária do Dynatrace não deverá provocar reinicializações desnecessárias dos containers.
 
-Disponibilizar métricas relacionadas a:
-
-- Duração das sincronizações.
-- Duração das requisições ao provedor.
-- Quantidade de chamadas realizadas.
-- Quantidade de páginas processadas.
-- Entidades coletadas.
-- Entidades criadas.
-- Entidades alteradas.
-- Entidades sem alterações.
-- Entidades ausentes.
-- Entidades excluídas.
-- Entidades reativadas.
-- Versões persistidas.
-- Regressões identificadas.
-- Evoluções identificadas.
-- Erros de normalização.
-- Erros de persistência.
-- Rate limiting.
-- Retries.
-- Backlog.
-- Collection freshness.
-- Replication lag, quando mensurável.
-- Utilização do pool de conexões.
-
-Implementar logs estruturados com correlation ID e collection execution ID.
-
-Não utilizar identificadores individuais de entidades como labels de métricas, evitando alta cardinalidade.
-
-Instrumentar traces distribuídos ao longo de todo o pipeline.
-
-Criar endpoints de liveness, readiness e health checks adequados ao Kubernetes.
-
-Uma indisponibilidade temporária do Dynatrace não deverá provocar reinicializações desnecessárias dos containers.
+Métricas, tracing distribuído, Prometheus, OpenTelemetry e coletores de telemetria ficam fora do escopo atual.
 
 ## 23. Testes obrigatórios
 
 Implementar testes unitários, testes de integração, testes de contrato e testes de concorrência.
 
-Utilizar PostgreSQL real via Testcontainers.
+Executar testes unitários no build padrão sem serviços externos. Preservar os testes de integração em um perfil opcional com PostgreSQL 18 dedicado fornecido pelo ambiente, separado dos dados da aplicação. Não exigir Docker ou banco embarcado no CI padrão.
 
 Não utilizar H2 como substituto para validação de recursos específicos do PostgreSQL.
 

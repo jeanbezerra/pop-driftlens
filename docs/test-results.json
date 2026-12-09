@@ -1,95 +1,176 @@
 {
-  "command": "mvn -q clean verify",
-  "scope": "properties configuration; dev/hml/prd profiles; Java 25 and UTF-8; complete regression suite",
-  "database": "PostgreSQL 18.6; isolated pop_db, schema pop_driftlens_svc; explicit JDBC_TEST_* server",
-  "playgroundEnabled": false,
-  "performanceOptInInThisRun": false,
-  "totals": {
-    "tests": 47,
-    "failures": 0,
-    "errors": 0,
-    "skipped": 2
-  },
-  "suites": [
-    {
-      "name": "com.porto.ciops.coa.pop.driftlens.architecture.ArchitectureTest",
-      "tests": "6",
-      "failures": "0",
-      "errors": "0",
-      "skipped": "0",
-      "time": "1.733"
+  "checkedAt": "2026-12-07T22:26:21.202981+00:00",
+  "scope": "Default build without services; optional external PostgreSQL 18 integration profile",
+  "commands": [
+    "mvnw.cmd -o -B clean verify",
+    "mvnw.cmd -B -Pintegration-tests verify"
+  ],
+  "profiles": {
+    "default": {
+      "totals": {
+        "tests": 34,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "suites": [
+        {
+          "name": "com.porto.ciops.coa.pop.driftlens.architecture.ArchitectureTest",
+          "tests": "6",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "3.033"
+        },
+        {
+          "name": "com.porto.ciops.coa.pop.driftlens.assessment.service.AssessmentEngineTest",
+          "tests": "2",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.445"
+        },
+        {
+          "name": "com.porto.ciops.coa.pop.driftlens.collection.controller.CollectionLocationTest",
+          "tests": "1",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "2.71"
+        },
+        {
+          "name": "com.porto.ciops.coa.pop.driftlens.collection.storage.RawStoreTest",
+          "tests": "1",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.055"
+        },
+        {
+          "name": "com.porto.ciops.coa.pop.driftlens.identity.configuration.LocalKeyMaterialTest",
+          "tests": "1",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.035"
+        },
+        {
+          "name": "com.porto.ciops.coa.pop.driftlens.normalization.service.NormalizationTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.023"
+        },
+        {
+          "name": "com.porto.ciops.coa.pop.driftlens.provider.dynatrace.client.HttpClientTest",
+          "tests": "3",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.377"
+        },
+        {
+          "name": "com.porto.ciops.coa.pop.driftlens.provider.dynatrace.contract.CollectorContractTest",
+          "tests": "3",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.092"
+        },
+        {
+          "name": "com.porto.ciops.coa.pop.driftlens.shared.configuration.RuntimeConfigurationTest",
+          "tests": "9",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.679"
+        },
+        {
+          "name": "com.porto.ciops.coa.pop.driftlens.shared.controller.OpenApiContractTest",
+          "tests": "1",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.019"
+        },
+        {
+          "name": "com.porto.ciops.coa.pop.driftlens.shared.security.configuration.ExternalAuthenticationConfigurationTest",
+          "tests": "1",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.082"
+        },
+        {
+          "name": "com.porto.ciops.coa.pop.driftlens.shared.security.configuration.SecurityConfigurationTest",
+          "tests": "2",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.836"
+        }
+      ]
     },
-    {
-      "name": "com.porto.ciops.coa.pop.driftlens.assessment.service.AssessmentEngineTest",
-      "tests": "2",
-      "failures": "0",
-      "errors": "0",
-      "skipped": "0",
-      "time": "0.169"
-    },
-    {
-      "name": "com.porto.ciops.coa.pop.driftlens.collection.storage.RawStoreTest",
-      "tests": "1",
-      "failures": "0",
-      "errors": "0",
-      "skipped": "0",
-      "time": "0.092"
-    },
-    {
-      "name": "com.porto.ciops.coa.pop.driftlens.database.integration.DatabaseDeploymentTest",
-      "tests": "3",
-      "failures": "0",
-      "errors": "0",
-      "skipped": "0",
-      "time": "5.081"
-    },
-    {
-      "name": "com.porto.ciops.coa.pop.driftlens.normalization.service.NormalizationTest",
-      "tests": "4",
-      "failures": "0",
-      "errors": "0",
-      "skipped": "0",
-      "time": "0.02"
-    },
-    {
-      "name": "com.porto.ciops.coa.pop.driftlens.provider.dynatrace.client.HttpClientTest",
-      "tests": "3",
-      "failures": "0",
-      "errors": "0",
-      "skipped": "0",
-      "time": "0.291"
-    },
-    {
-      "name": "com.porto.ciops.coa.pop.driftlens.provider.dynatrace.contract.CollectorContractTest",
-      "tests": "3",
-      "failures": "0",
-      "errors": "0",
-      "skipped": "0",
-      "time": "0.079"
-    },
-    {
-      "name": "com.porto.ciops.coa.pop.driftlens.provider.dynatrace.integration.PlaygroundIntegrationTest",
-      "tests": "1",
-      "failures": "0",
-      "errors": "0",
-      "skipped": "1",
-      "time": "0.001"
-    },
-    {
-      "name": "com.porto.ciops.coa.pop.driftlens.shared.configuration.RuntimeConfigurationTest",
-      "tests": "6",
-      "failures": "0",
-      "errors": "0",
-      "skipped": "0",
-      "time": "0.198"
-    },
-    {
-      "name": "com.porto.ciops.coa.pop.driftlens.temporalversioning.integration.TemporalPlatformTest",
-      "tests": "18",
-      "failures": "0",
-      "errors": "0",
-      "skipped": "1",
-      "time": "2.44"
+    "integration-tests": {
+      "totals": {
+        "tests": 33,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 2
+      },
+      "suites": [
+        {
+          "name": "com.porto.ciops.coa.pop.driftlens.database.integration.DatabaseDeploymentTest",
+          "tests": "3",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "8.186"
+        },
+        {
+          "name": "com.porto.ciops.coa.pop.driftlens.identity.integration.LocalIdentityIntegrationTest",
+          "tests": "7",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "9.994"
+        },
+        {
+          "name": "com.porto.ciops.coa.pop.driftlens.provider.dynatrace.integration.PlaygroundIntegrationTest",
+          "tests": "1",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "1",
+          "time": "0.0"
+        },
+        {
+          "name": "com.porto.ciops.coa.pop.driftlens.shared.controller.DocumentationIntegrationTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "2.084"
+        },
+        {
+          "name": "com.porto.ciops.coa.pop.driftlens.temporalversioning.integration.TemporalPlatformTest",
+          "tests": "18",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "1",
+          "time": "2.437"
+        }
+      ]
     }
-  ]
+  },
+  "defaultBuildRequiresDatabase": false,
+  "defaultBuildRequiresDocker": false,
+  "coverageReport": "services/pop-driftlens-svc/target/site/jacoco/index.html",
+  "integrationDatabase": "Dedicated PostgreSQL 18.6, general and identity databases separated",
+  "swaggerVersionedPaths": {
+    "server": "/pop-driftlens-svc",
+    "paths": 44,
+    "operations": 50,
+    "loginUrlStatus": 400
+  }
 }

@@ -19,24 +19,57 @@ public class KubernetesAnalysisRunner {
   private final DynatraceKubernetesMapper mapper;
   private final KubernetesHealthEvaluator evaluator;
   private final KubernetesSnapshotService snapshots;
+  private final DynatraceClassicKubernetes classic;
 
   public KubernetesAnalysisRunner(
       KubernetesRepository repository,
       DynatracePlatformClient client,
       DynatraceKubernetesMapper mapper,
       KubernetesHealthEvaluator evaluator,
-      KubernetesSnapshotService snapshots) {
+      KubernetesSnapshotService snapshots,
+      DynatraceClassicKubernetes classic) {
     this.repository = repository;
     this.client = client;
     this.mapper = mapper;
     this.evaluator = evaluator;
     this.snapshots = snapshots;
+    this.classic = classic;
   }
 
   public void run(UUID execution, CollectionExecutionContext c) {
     var scope = Json.MAPPER.readValue(Json.write(c.config()), KubernetesScope.class);
     if (!scope.environmentId().equals(c.environment()))
       throw new IllegalArgumentException("Invalid scope");
+    if (repository.connection(c.tenant(), c.environment()).isEmpty()) {
+      Runnable heartbeat =
+          () -> {
+            if (!repository.heartbeat(c.tenant(), execution))
+              throw new CollectionCancelledException();
+          };
+      var evidence =
+          classic.collect(
+              repository.environmentContext(c.tenant(), c.environment()), scope, heartbeat);
+      var health =
+          evaluator.evaluate(
+              scope,
+              evidence.resources(),
+              evidence.events(),
+              evidence.metrics(),
+              evidence.coverage());
+      heartbeat.run();
+      snapshots.save(
+          c.tenant(),
+          execution,
+          scope,
+          new Snapshot(
+              evidence.resources(),
+              evidence.events(),
+              evidence.metrics(),
+              evidence.coverage(),
+              health,
+              evidence.observedAt()));
+      return;
+    }
     var connection =
         repository
             .connection(c.tenant(), c.environment())

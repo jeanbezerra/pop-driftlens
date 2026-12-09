@@ -1,12 +1,10 @@
 package com.porto.ciops.coa.pop.driftlens.kubernetes.controller;
 
-import com.porto.ciops.coa.pop.driftlens.kubernetes.model.KubernetesScope;
 import com.porto.ciops.coa.pop.driftlens.kubernetes.service.KubernetesAnalysisService;
 import com.porto.ciops.coa.pop.driftlens.shared.security.service.CurrentAccessScope;
 import java.util.*;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 @RestController
 @RequestMapping("/api/v1/kubernetes")
@@ -41,18 +39,6 @@ public class KubernetesController {
   @PostMapping("/environments/{id}/namespaces")
   public Object namespaces(@PathVariable UUID id, @RequestParam String clusterUid) {
     return service.namespaces(access.current(), id, clusterUid);
-  }
-
-  @PostMapping("/analyses")
-  public ResponseEntity<?> create(@RequestBody KubernetesScope scope) {
-    UUID id = service.submit(access.current(), scope);
-    return ResponseEntity.accepted()
-        .location(
-            ServletUriComponentsBuilder.fromCurrentContextPath()
-                .path("/api/v1/kubernetes/analyses/{id}")
-                .buildAndExpand(id)
-                .toUri())
-        .body(Map.of("executionId", id));
   }
 
   @GetMapping("/analyses")

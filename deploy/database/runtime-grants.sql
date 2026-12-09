@@ -17,3 +17,11 @@ BEGIN
  LOOP EXECUTE format('GRANT DELETE ON TABLE pop_driftlens_svc.%I TO driftlens_runtime',quartz_table.tablename); END LOOP;
 END $$;
 REVOKE CREATE ON SCHEMA pop_driftlens_svc FROM PUBLIC;
+-- RBAC definitions are migration-managed; runtime only manages user assignments.
+REVOKE INSERT, UPDATE ON pop_driftlens_svc.auth_role,pop_driftlens_svc.auth_permission,
+ pop_driftlens_svc.auth_role_permission FROM driftlens_runtime;
+GRANT DELETE ON pop_driftlens_svc.auth_user_role,pop_driftlens_svc.auth_user_environment TO driftlens_runtime;
+
+-- Kubernetes snapshots are immutable; only opt-in retention deletes them.
+REVOKE UPDATE ON pop_driftlens_svc.kubernetes_snapshot FROM driftlens_runtime;
+GRANT DELETE ON pop_driftlens_svc.kubernetes_snapshot TO driftlens_runtime;

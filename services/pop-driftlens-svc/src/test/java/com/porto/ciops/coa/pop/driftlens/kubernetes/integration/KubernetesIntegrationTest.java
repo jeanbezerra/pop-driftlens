@@ -43,7 +43,12 @@ class KubernetesIntegrationTest {
   @Autowired KubernetesSnapshotService snapshots;
   @Autowired CollectionExecutionRepository executions;
   @Autowired ExecutionQueue queue;
+  @Autowired com.porto.ciops.coa.pop.driftlens.provider.service.EnvironmentService environments;
+  @Autowired com.porto.ciops.coa.pop.driftlens.credential.service.CredentialService credentials;
+  @Autowired com.porto.ciops.coa.pop.driftlens.collection.service.CollectionService collections;
+  @Autowired com.porto.ciops.coa.pop.driftlens.collection.service.CollectionScheduler scheduler;
   @MockitoBean DynatracePlatformClient client;
+  @MockitoBean com.porto.ciops.coa.pop.driftlens.provider.security.DestinationPolicy destinations;
   UUID tenant, environment, definition, execution;
   AccessScope access;
   KubernetesScope scope;
@@ -56,6 +61,7 @@ class KubernetesIntegrationTest {
 
   @BeforeEach
   void setup() {
+    when(destinations.validate(anyString())).thenAnswer(i -> java.net.URI.create(i.getArgument(0)));
     tenant = UUID.randomUUID();
     environment = UUID.randomUUID();
     execution = UUID.randomUUID();
@@ -84,7 +90,9 @@ class KubernetesIntegrationTest {
             List.of(Map.of("uid", "cluster")),
             "metricKeys",
             List.of("dt.kubernetes.pods", "dt.kubernetes.node.conditions")));
-    definition = repository.definition(tenant, environment);
+    definition = collections.save(access, null, environment,
+        com.porto.ciops.coa.pop.driftlens.shared.model.DomainType.KUBERNETES,
+        Json.read("{\"clusterUid\":\"cluster\",\"lookbackSeconds\":600,\"events\":true,\"stability\":false}"), 300, false);
     when(client.query(any(), anyString(), any(), any(), any(), any()))
         .thenAnswer(
             invocation -> {
@@ -122,12 +130,67 @@ class KubernetesIntegrationTest {
   }
 
   @Test
+  void reusesPreparedCredentialsAndPreservesDiscoveryWhenTheConnectionIsUnchanged() {
+    var request = new com.porto.ciops.coa.pop.driftlens.credential.dto.CredentialRequest(
+        "Platform já cadastrada", "DYNATRACE", "PLATFORM_TOKEN", "test-platform-token-value", true, null);
+    UUID credential = credentials.save(access, null, request);
+    service.configure(access, environment, "https://test.apps.dynatrace.com", credential);
+    var connection = repository.connection(tenant, environment).orElseThrow();
+    repository.saveCatalog(tenant, environment, connection,
+        Map.of("checkedAt", Instant.now().toString(), "clusters", List.of(Map.of("uid", "cluster", "name", "Cluster"))));
+    service.configure(access, environment, "https://test.apps.dynatrace.com", credential);
+    var metadata = service.capabilities(access, environment);
+    assertThat(metadata).containsEntry("credentialId", credential.toString())
+        .containsEntry("credentialName", "Platform já cadastrada").containsEntry("prepared", true);
+    assertThat(Json.write(metadata)).doesNotContain("test-platform-token-value", "secret_ref", "ciphertext");
+    assertThat(repository.catalog(tenant, environment).path("clusters")).hasSize(1);
+    assertThat(environments.environments(access).getFirst()).containsEntry("kubernetes_ready", true);
+    var unrelated = new AccessScope(tenant, List.of(), "reader");
+    assertThat(environments.environments(unrelated)).isEmpty();
+    assertThatThrownBy(() -> service.capabilities(unrelated, environment))
+        .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+    verify(client, never()).query(any(), anyString(), any(), any(), any(), any());
+  }
+
+  @Test
+  void preparedSelectionsExcludeDisabledOrExpiredCredentialsAndRequirePreparationAfterChangingConnection() {
+    var request = new com.porto.ciops.coa.pop.driftlens.credential.dto.CredentialRequest(
+        "Platform", "DYNATRACE", "PLATFORM_TOKEN", "test-platform-token-value", true, null);
+    UUID credential = credentials.save(access, null, request);
+    service.configure(access, environment, "https://test.apps.dynatrace.com", credential);
+    assertThat(environments.environments(access).getFirst()).containsEntry("kubernetes_ready", false);
+    repository.saveCatalog(tenant, environment, repository.connection(tenant, environment).orElseThrow(),
+        Map.of("clusters", List.of(Map.of("uid", "cluster"))));
+    credentials.save(access, credential, new com.porto.ciops.coa.pop.driftlens.credential.dto.CredentialRequest(
+        "Platform", "DYNATRACE", "PLATFORM_TOKEN", null, false, null));
+    assertThat(service.capabilities(access, environment)).containsEntry("prepared", false);
+    assertThat(environments.environments(access).getFirst()).containsEntry("kubernetes_ready", false);
+    assertThatThrownBy(() -> collections.enqueue(access, definition, "FULL_SYNC", null))
+        .isInstanceOf(IllegalArgumentException.class);
+    credentials.save(access, credential, new com.porto.ciops.coa.pop.driftlens.credential.dto.CredentialRequest(
+        "Platform", "DYNATRACE", "PLATFORM_TOKEN", null, true, Instant.now().minusSeconds(60)));
+    assertThat(environments.environments(access).getFirst()).containsEntry("kubernetes_ready", false);
+    UUID replacement = credentials.save(access, null,
+        new com.porto.ciops.coa.pop.driftlens.credential.dto.CredentialRequest(
+            "Platform substituta", "DYNATRACE", "PLATFORM_TOKEN", "test-replacement-platform-token", true, null));
+    service.configure(access, environment, "https://test.apps.dynatrace.com", replacement);
+    assertThat(repository.catalog(tenant, environment)).isEqualTo(Json.read("{}"));
+    assertThat(service.capabilities(access, environment)).containsEntry("prepared", false);
+    verify(client, never()).query(any(), anyString(), any(), any(), any(), any());
+  }
+
+  @Test
   void savesAndReopensAnAnalysisWithoutContactingTheProviderAgain() {
     execute();
     clearInvocations(client);
+    collections.save(access, definition, environment,
+        com.porto.ciops.coa.pop.driftlens.shared.model.DomainType.KUBERNETES,
+        Json.read("{\"clusterUid\":\"cluster\",\"lookbackSeconds\":1200}"), 300, false);
     var result = service.analysis(access, execution);
     assertThat(result.get("status")).isEqualTo("COMPLETED");
     assertThat(result.get("scope")).isNotNull();
+    assertThat(((tools.jackson.databind.JsonNode) result.get("scope")).path("from").asText())
+        .isEqualTo(from.toString());
     assertThat(service.part(access, execution, "health").path("state").asText())
         .isEqualTo("ATTENTION");
     var history = service.analyses(access, environment, null, 25).items();
@@ -289,19 +352,49 @@ class KubernetesIntegrationTest {
   }
 
   @Test
-  void databaseRejectsSchedulingKubernetesAndTheDefinitionStaysUnique() {
-    assertThat(repository.definition(tenant, environment)).isEqualTo(definition);
-    assertThat(
-            jdbc.sql("SELECT enabled FROM pop_driftlens_svc.collection_definition WHERE id=:id")
-                .param("id", definition)
-                .query(Boolean.class)
-                .single())
-        .isFalse();
-    // Verify the invariant without aborting this test transaction with an invalid write.
-    assertThat(
-            jdbc.sql("SELECT count(*) FROM pg_constraint WHERE conname='kubernetes_on_demand'")
-                .query(Long.class)
-                .single())
-        .isEqualTo(1);
+  void standardCollectorSchedulesWithoutDuplicatesAndManualRunsUseTheSameWindow() {
+    var config = Json.read("{\"clusterUid\":\"cluster\",\"lookbackSeconds\":600,\"events\":true,\"stability\":false}");
+    collections.save(access, definition, environment,
+        com.porto.ciops.coa.pop.driftlens.shared.model.DomainType.KUBERNETES, config, 300, true);
+    scheduler.enqueueDue();
+    jdbc.sql("UPDATE pop_driftlens_svc.collection_definition SET next_run_at=now()-interval '1 minute' WHERE id=:id")
+        .param("id", definition).update();
+    scheduler.enqueueDue();
+    var queued = jdbc.sql("SELECT id FROM pop_driftlens_svc.collection_execution WHERE collection_id=:id")
+        .param("id", definition).query(UUID.class).list();
+    assertThat(queued).hasSize(1);
+    var scheduledScope = repository.executionScope(tenant, queued.getFirst());
+    assertThat(scheduledScope.path("clusterUid").asText()).isEqualTo("cluster");
+    assertThat(Duration.between(Instant.parse(scheduledScope.path("from").asText()),
+        Instant.parse(scheduledScope.path("to").asText())).toSeconds()).isEqualTo(600);
+    collections.cancel(access, queued.getFirst());
+    UUID manual = collections.enqueue(access, definition, "FULL_SYNC", null);
+    assertThat(repository.executionScope(tenant, manual).path("clusterUid").asText()).isEqualTo("cluster");
+    collections.cancel(access, manual);
+    collections.save(access, definition, environment,
+        com.porto.ciops.coa.pop.driftlens.shared.model.DomainType.KUBERNETES, config, 300, false);
+    scheduler.enqueueDue();
+    assertThat(jdbc.sql("SELECT count(*) FROM pop_driftlens_svc.collection_execution WHERE collection_id=:id")
+        .param("id", definition).query(Long.class).single()).isEqualTo(2);
+    assertThat(jdbc.sql("SELECT count(*) FROM pg_constraint WHERE conname='kubernetes_on_demand'")
+        .query(Long.class).single()).isZero();
+  }
+
+  @Test
+  void listsLatestCollectionsFirstAndPaginatesByTimeAndId() {
+    var ids = new ArrayList<UUID>();
+    for (int i = 0; i < 3; i++) {
+      UUID id = collections.enqueue(access, definition, "FULL_SYNC", null);
+      jdbc.sql("UPDATE pop_driftlens_svc.collection_execution SET requested_at=:at WHERE id=:id")
+          .param("at", java.sql.Timestamp.from(from.plusSeconds(i * 60L))).param("id", id).update();
+      collections.cancel(access, id);
+      ids.add(id);
+    }
+    var first = service.analyses(access, environment, null, 2);
+    assertThat(first.items()).extracting(row -> row.get("id")).containsExactly(ids.get(2), ids.get(1));
+    var second = service.analyses(access, environment, first.nextCursor(), 2);
+    assertThat(second.items()).extracting(row -> row.get("id")).containsExactly(ids.getFirst());
+    assertThat(second.nextCursor()).isNull();
+    verifyNoInteractions(client);
   }
 }

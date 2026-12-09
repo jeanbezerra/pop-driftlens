@@ -68,7 +68,7 @@ class DatabaseDeploymentTest {
                                 .query(String.class)
                                 .list())
                 .containsExactly("V1__deploy_pop_driftlens_svc.sql", "V2__local_identity_and_rbac.sql",
-                        "V3__default_observability_providers.sql", "V4__collection_catalog_indexes.sql", "V5__kubernetes_health.sql", "V6__encrypted_provider_credentials.sql");
+                        "V3__default_observability_providers.sql", "V4__collection_catalog_indexes.sql", "V5__kubernetes_health.sql", "V6__encrypted_provider_credentials.sql", "V7__kubernetes_scheduled_collections.sql");
         assertThat(jdbc.sql("SELECT id FROM pop_driftlens_svc.provider ORDER BY id")
                 .query(String.class).list()).contains("DYNATRACE", "DATADOG", "NEW_RELIC");
         assertThat(

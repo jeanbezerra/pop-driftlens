@@ -89,10 +89,10 @@ public class CollectionDefinitionRepository {
     public List<Map<String, Object>> lockDue() {
         // Only queue scheduling uses SKIP LOCKED; it must not be used to omit inventory rows.
         return jdbc.sql(
-                        "SELECT c.id,c.tenant_id,c.config::text FROM"
+                        "SELECT c.id,c.tenant_id,c.environment_id,c.domain,c.config::text FROM"
                             + " pop_driftlens_svc.collection_definition c JOIN"
                             + " pop_driftlens_svc.provider_environment e ON e.id=c.environment_id"
-                            + " WHERE c.domain<>'KUBERNETES' AND c.enabled AND e.enabled AND c.next_run_at<=now() AND NOT"
+                            + " WHERE c.enabled AND e.enabled AND c.next_run_at<=now() AND NOT"
                             + " EXISTS(SELECT 1 FROM pop_driftlens_svc.collection_execution x WHERE"
                             + " x.collection_id=c.id AND x.status IN"
                             + " ('QUEUED','RUNNING','PENDING')) ORDER BY c.next_run_at,c.id LIMIT"

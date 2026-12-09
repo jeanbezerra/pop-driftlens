@@ -1,6 +1,7 @@
 package com.porto.ciops.coa.pop.driftlens.collection.service;
 
 import com.porto.ciops.coa.pop.driftlens.collection.model.CollectionSubmission;
+import com.porto.ciops.coa.pop.driftlens.collection.model.CollectionConfiguration;
 import com.porto.ciops.coa.pop.driftlens.collection.queue.ExecutionQueue;
 import com.porto.ciops.coa.pop.driftlens.collection.repository.CollectionDefinitionRepository;
 import com.porto.ciops.coa.pop.driftlens.collection.repository.CollectionExecutionRepository;
@@ -41,7 +42,9 @@ public class CollectionScheduler {
                             (UUID) definition.get("id"),
                             "FULL_SYNC",
                             null,
-                            Json.read((String) definition.get("config"))));
+                            CollectionConfiguration.snapshot(
+                                    (String) definition.get("domain"), (UUID) definition.get("environment_id"),
+                                    Json.read((String) definition.get("config")), java.time.Instant.now())));
             definitions.advanceNextRun((UUID) definition.get("id"));
         }
     }

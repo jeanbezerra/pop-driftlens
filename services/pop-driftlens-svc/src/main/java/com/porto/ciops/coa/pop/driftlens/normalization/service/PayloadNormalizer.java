@@ -133,7 +133,8 @@ public class PayloadNormalizer {
             values.forEach(result::add);
             return result;
         }
-        if (node.isNumber()) return DecimalNode.valueOf(node.decimalValue().stripTrailingZeros());
+        if (node.isNumber())
+            return normalize ? DecimalNode.valueOf(node.decimalValue().stripTrailingZeros()) : node;
         if (node.isString())
             return StringNode.valueOf(SECRET_VALUE.matcher(node.asText()).replaceAll("[REDACTED]"));
         return node;

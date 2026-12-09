@@ -1,6 +1,7 @@
 **/target/
 .env
 .raw/
+.security/
 .tools/
 *.log
 __pycache__/

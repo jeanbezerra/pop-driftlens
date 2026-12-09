@@ -1,0 +1,14 @@
+{
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Spring Boot-PopDriftlensApplication<pop-driftlens-svc>",
+            "request": "launch",
+            "cwd": "${workspaceFolder}/services/pop-driftlens-svc",
+            "mainClass": "com.porto.ciops.coa.pop.driftlens.PopDriftlensApplication",
+            "projectName": "pop-driftlens-svc",
+            "args": "",
+            "envFile": "${workspaceFolder}/services/pop-driftlens-svc/.env"
+        }
+    ]
+}

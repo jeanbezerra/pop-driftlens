@@ -1,0 +1,37 @@
+.kube-analysis-header,.kube-toolbar,.kube-access,.kube-form-footer,.kube-connection,.kube-detail-actions {display:flex;align-items:center;justify-content:space-between;gap:var(--spacingHorizontalL,16px);flex-wrap:wrap;}
+.kube-analysis-header,.kube-toolbar {padding:var(--spacingVerticalL,20px) var(--spacingHorizontalXL,24px);}
+.kube-analysis-header h2 {margin-block:var(--spacingVerticalM,12px) var(--spacingVerticalXS,4px);}
+.kube-summary {display:grid;grid-template-columns:minmax(280px,2fr) repeat(3,minmax(170px,1fr));gap:var(--spacingHorizontalL,16px);margin-block:var(--spacingVerticalL,20px);}
+.kube-main-finding,.kube-summary-card {padding:var(--spacingVerticalL,20px) var(--spacingHorizontalL,20px);}
+.kube-main-finding h2 {margin-block:var(--spacingVerticalM,12px);font-size:var(--fontSizeBase400,16px);}
+.kube-main-finding .eyebrow {display:block;margin-block-end:8px;}
+.kube-summary-card {display:flex;flex-direction:column;gap:var(--spacingVerticalS,8px);}
+.kube-summary-card>strong {font-size:var(--fontSizeBase500,20px);font-weight:var(--fontWeightSemibold,600);}
+.kube-explanation ul {margin:0;padding-inline-start:20px;}
+.kube-coverage {padding:var(--spacingVerticalM,12px) var(--spacingHorizontalL,20px);margin-block-end:20px;}
+.kube-coverage summary,.chart-values summary {cursor:pointer;font-weight:var(--fontWeightSemibold,600);}
+.kube-visual,.kube-evidence {margin-block-end:var(--spacingVerticalXL,24px);min-width:0;}
+.kube-visual {padding:var(--spacingVerticalL,20px) var(--spacingHorizontalXL,24px);}
+.kube-visual>.kube-toolbar {padding:0;margin-block-end:20px;}
+.kube-views {display:flex;gap:var(--spacingHorizontalXS,4px);flex-wrap:wrap;}
+.kube-views button {border:var(--strokeWidthThin,1px) solid transparent;background:transparent;color:var(--colorNeutralForeground2);padding:var(--spacingVerticalS,8px) var(--spacingHorizontalM,12px);border-radius:var(--borderRadiusMedium,4px);}
+.kube-views button[aria-pressed=true] {color:var(--colorBrandForeground1);background:var(--colorBrandBackground2);border-color:var(--colorBrandStroke1);font-weight:var(--fontWeightSemibold,600);}
+.kube-local-filters,.kube-form-grid {display:grid;grid-template-columns:repeat(2,minmax(180px,1fr));gap:var(--spacingHorizontalL,16px);}
+.kube-local-filters {grid-template-columns:repeat(3,minmax(170px,1fr));align-items:end;}
+.kube-search {display:grid;grid-template-columns:minmax(220px,2fr) minmax(160px,1fr) 110px auto;align-items:end;gap:var(--spacingHorizontalL,16px);padding:0 24px 20px;}
+.kube-evidence td {white-space:nowrap;max-width:300px;overflow:hidden;text-overflow:ellipsis;}
+.kube-evidence .pagination,.kube-history .pagination {padding:var(--spacingVerticalM,12px) var(--spacingHorizontalXL,24px);}
+.kube-history .kube-cluster-id {max-width:320px;overflow-wrap:anywhere;}
+.kube-analysis-form fieldset {border:var(--strokeWidthThin,1px) solid var(--colorNeutralStroke2);border-radius:var(--borderRadiusMedium,4px);padding:var(--spacingVerticalL,16px);min-width:0;}
+.kube-analysis-form legend {font-weight:var(--fontWeightSemibold,600);}
+.kube-namespace-options {display:grid;grid-template-columns:repeat(3,minmax(150px,1fr));gap:8px;max-height:180px;overflow:auto;margin-block-start:12px;}
+.kube-connection {justify-content:flex-start;font-size:var(--fontSizeBase200,12px);}
+.kube-source-list>div {display:grid;grid-template-columns:minmax(150px,1fr) minmax(170px,1fr);gap:8px;padding-block:8px;border-bottom:1px solid var(--colorNeutralStroke2);}
+.kube-source-list small {grid-column:1/-1;overflow-wrap:anywhere;color:var(--colorNeutralForeground2);}
+.kube-form-footer {justify-content:flex-end;}
+.kube-detail {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
+.kube-detail dt {color:var(--colorNeutralForeground2);font-size:var(--fontSizeBase200,12px);}
+.kube-detail dd {margin:4px 0 0;overflow-wrap:anywhere;white-space:pre-wrap;}
+.kube-detail>div:has(dt:first-child) {min-width:0;}
+@media(max-width:1400px) {.kube-summary {grid-template-columns:repeat(3,minmax(170px,1fr));}.kube-main-finding {grid-column:1/-1;}.kube-search {grid-template-columns:minmax(200px,2fr) minmax(150px,1fr);}}
+@media(max-width:900px) {.kube-summary {grid-template-columns:1fr;}.kube-local-filters,.kube-form-grid,.kube-detail {grid-template-columns:1fr;}.kube-namespace-options {grid-template-columns:1fr 1fr;}}

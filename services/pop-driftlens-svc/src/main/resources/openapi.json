@@ -69,7 +69,7 @@
     },
     {
       "name": "Kubernetes — análises",
-      "description": "Análises sob demanda e acompanhamento de snapshots."
+      "description": "Resultados dos coletores Kubernetes e acompanhamento de snapshots."
     },
     {
       "name": "Kubernetes — saúde",
@@ -165,7 +165,8 @@
             ]
           },
           "config": {
-            "type": "object"
+            "type": "object",
+            "description": "For KUBERNETES, use KubernetesCollectionConfig with clusterUid and a relative lookbackSeconds window."
           },
           "intervalSeconds": {
             "type": "integer",
@@ -682,6 +683,43 @@
           }
         }
       },
+      "KubernetesCollectionConfig": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "clusterUid"
+        ],
+        "properties": {
+          "clusterUid": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9._:-]{1,200}$"
+          },
+          "namespaces": {
+            "type": "array",
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          "lookbackSeconds": {
+            "type": "integer",
+            "minimum": 300,
+            "maximum": 86400,
+            "default": 1800
+          },
+          "events": {
+            "type": "boolean",
+            "default": true
+          },
+          "stability": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "description": "Settings for domain KUBERNETES in the standard collection API. Quartz and manual FULL_SYNC submissions freeze a fresh absolute scope from this relative window. Absolute from/to are not collector settings."
+      },
       "KubernetesScope": {
         "type": "object",
         "required": [
@@ -726,6 +764,47 @@
           }
         },
         "description": "One discovered cluster. Window between 5 minutes and 24 hours, not in the future. Scope is immutable per execution."
+      },
+      "KubernetesCapabilities": {
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "prepared": {
+            "type": "boolean",
+            "description": "Saved environment credential is usable. Classic cluster discovery uses the Environment API; an explicitly saved Platform connection uses its prepared catalog."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "CLASSIC",
+              "PLATFORM"
+            ]
+          },
+          "platformUrl": {
+            "type": "string"
+          },
+          "credentialId": {
+            "type": "string",
+            "description": "Saved credential ID, or empty for a legacy/unconfigured connection. No secret value."
+          },
+          "credentialName": {
+            "type": "string"
+          },
+          "catalog": {
+            "type": "object"
+          },
+          "scanLimitGbytes": {
+            "type": "number"
+          },
+          "maxQueries": {
+            "type": "integer"
+          },
+          "maxHours": {
+            "type": "integer"
+          }
+        }
       },
       "KubernetesConnection": {
         "type": "object",
@@ -2162,7 +2241,7 @@
         "tags": [
           "Provedores e ambientes"
         ],
-        "summary": "List authorized environments",
+        "summary": "List authorized environments with kubernetes_ready for prepared configuration selection",
         "parameters": [],
         "responses": {
           "200": {
@@ -7958,7 +8037,7 @@
         "tags": [
           "Kubernetes — conexão"
         ],
-        "summary": "Read saved capabilities; does not query Dynatrace",
+        "summary": "Reuse the saved environment credential and list clusters through the Environment API, or read an explicitly prepared Platform connection",
         "parameters": [
           {
             "name": "id",
@@ -7974,7 +8053,9 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesCapabilities"
+                }
               }
             }
           },
@@ -8402,116 +8483,6 @@
       }
     },
     "/api/v1/kubernetes/analyses": {
-      "post": {
-        "operationId": "post_kubernetes_analyses",
-        "tags": [
-          "Kubernetes — análises"
-        ],
-        "summary": "Queue a bounded on-demand Kubernetes analysis",
-        "parameters": [],
-        "responses": {
-          "202": {
-            "description": "Accepted; follow Location for execution status",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/KubernetesAccepted"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Problem response",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Problem response",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Problem response",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Problem response",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Problem response",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "Problem response",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Problem response",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Problem response",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/KubernetesScope"
-              }
-            }
-          }
-        }
-      },
       "get": {
         "operationId": "get_kubernetes_analyses",
         "tags": [

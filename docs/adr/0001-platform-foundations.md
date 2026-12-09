@@ -1,8 +1,8 @@
 # 0001 — Fundação temporal e operacional
 
-Status: aceito. Java 25 / Spring Boot 4.1.3 existentes, MVC e Spring Data JDBC; SQL nativo com JdbcClient/JdbcTemplate. Jackson 3 conforme [Boot 4.1](https://docs.spring.io/spring-boot/4.1/reference/features/json.html). Resilience4j core 2.3.0 sem starter Spring Boot 3: integração programática evita acoplamento a autoconfiguração incompatível. Quartz, Flyway e Testcontainers usam versões do BOM do Boot; verificar resolução Maven e testes.
+Status: aceito. Java 25 / Spring Boot 4.1.3 existentes, MVC e Spring Data JDBC; SQL nativo com JdbcClient/JdbcTemplate. Jackson 3 conforme [Boot 4.1](https://docs.spring.io/spring-boot/4.1/reference/features/json.html). Resilience4j core 2.3.0 sem starter Spring Boot 3: integração programática evita acoplamento a autoconfiguração incompatível. Quartz e Flyway usam versões do BOM do Boot. O build padrão executa testes unitários com Surefire sem serviços externos. O perfil opcional `integration-tests` usa Failsafe e conexões explícitas com PostgreSQL 18 dedicado, com banco de autenticação separado. Docker, H2 e bancos embarcados não são dependências do projeto.
 
-Tracing utiliza `spring-boot-starter-opentelemetry` gerenciado pelo Boot 4.1, conforme [documentação de tracing](https://docs.spring.io/spring-boot/4.1/reference/actuator/tracing.html). O cliente JDK injeta explicitamente os headers de propagação; criar um HttpClient diretamente não instala a instrumentação dos builders Spring.
+Atualização de escopo em 2026-12-07: a operação usa logs locais e health checks. A instrumentação de métricas/traces, exportadores e consultas periódicas de métricas foram removidos para simplificar a execução. Os módulos de health e endpoints do Spring Boot mantêm os probes existentes sem o starter de métricas.
 
 1. SCD2 preserva snapshots completos; `[valid_from, valid_to)` representa observação, não instante real da mudança.
 2. PostgreSQL/JSONB + btree_gist garantem uma versão vigente e intervalos sem sobreposição; nenhum particionamento inicial que enfraqueça essas garantias. Medir antes de particionar.

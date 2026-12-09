@@ -1,6 +1,8 @@
 package com.porto.ciops.coa.pop.driftlens.collection.service;
 
 import com.porto.ciops.coa.pop.driftlens.collection.model.CollectionSubmission;
+import com.porto.ciops.coa.pop.driftlens.collection.model.CollectionConfiguration;
+import com.porto.ciops.coa.pop.driftlens.kubernetes.service.KubernetesCollectionService;
 import com.porto.ciops.coa.pop.driftlens.provider.connector.ProviderCollectionCatalog;
 import com.porto.ciops.coa.pop.driftlens.collection.queue.ExecutionQueue;
 import com.porto.ciops.coa.pop.driftlens.collection.repository.CollectionDefinitionRepository;
@@ -26,19 +28,22 @@ public class CollectionService {
     private final PayloadNormalizer normalizer;
     private final AdministrativeAuditService audit;
     private final ProviderCollectionCatalog capabilities;
+    private final KubernetesCollectionService kubernetes;
 
     public CollectionService(
             CollectionDefinitionRepository definitions,
             CollectionExecutionRepository executions,
             ExecutionQueue queue,
             PayloadNormalizer normalizer,
-            AdministrativeAuditService audit, ProviderCollectionCatalog capabilities) {
+            AdministrativeAuditService audit, ProviderCollectionCatalog capabilities,
+            KubernetesCollectionService kubernetes) {
         this.definitions = definitions;
         this.executions = executions;
         this.queue = queue;
         this.normalizer = normalizer;
         this.audit = audit;
         this.capabilities = capabilities;
+        this.kubernetes = kubernetes;
     }
 
     public Map<String, Object> get(AccessScope scope, UUID id) {
@@ -57,7 +62,6 @@ public class CollectionService {
             int interval,
             boolean enabled) {
         scope.requireEnvironment(environment);
-        if (domain == DomainType.KUBERNETES && enabled) throw new IllegalArgumentException("Kubernetes is on demand");
         if (interval < 60
                 || interval > 86400
                 || !config.isObject()
@@ -65,6 +69,7 @@ public class CollectionService {
         if (!normalizer.sanitize(config).equals(config))
             throw new IllegalArgumentException("Secrets are not collection settings");
         capabilities.validate(definitions.environmentProvider(scope.tenantId(), environment), domain, config);
+        if (domain == DomainType.KUBERNETES && enabled) kubernetes.validate(scope, environment, config);
         if (id == null) {
             id = UUID.randomUUID();
             definitions.insert(
@@ -88,8 +93,9 @@ public class CollectionService {
     @Transactional
     public UUID enqueue(AccessScope scope, UUID collection, String mode, UUID parent) {
         var definition = get(scope, collection);
-        if ("KUBERNETES".equals(definition.get("domain")))
-            throw new IllegalArgumentException("Use the Kubernetes analysis endpoint with an explicit scope");
+        boolean isKubernetes = "KUBERNETES".equals(definition.get("domain"));
+        if (isKubernetes && !"FULL_SYNC".equals(mode))
+            throw new IllegalArgumentException("Kubernetes supports FULL_SYNC only");
         if (!Set.of("FULL_SYNC", "RECONCILIATION", "REPROCESSING").contains(mode))
             throw new IllegalArgumentException("Unsupported sync mode");
         if (mode.equals("REPROCESSING") && parent == null)
@@ -97,6 +103,8 @@ public class CollectionService {
         definitions.lock(collection);
         if (parent != null) executions.lockParent(scope.tenantId(), collection, parent);
         if (parent != null && mode.equals("REPROCESSING")) executions.protectReplaySource(parent);
+        var config = Json.read((String) definition.get("config"));
+        if (isKubernetes) kubernetes.validate(scope, (UUID) definition.get("environment_id"), config);
         UUID id = UUID.randomUUID();
         queue.submit(
                 new CollectionSubmission(
@@ -105,7 +113,9 @@ public class CollectionService {
                         collection,
                         mode,
                         parent,
-                        Json.read((String) definition.get("config"))));
+                        CollectionConfiguration.snapshot(
+                                (String) definition.get("domain"), (UUID) definition.get("environment_id"),
+                                config, java.time.Instant.now())));
         audit.record(scope, "ENQUEUE_COLLECTION", id);
         return id;
     }
@@ -127,7 +137,7 @@ public class CollectionService {
         return enqueue(
                 scope,
                 (UUID) previous.get("collection_id"),
-                complete ? "REPROCESSING" : "FULL_SYNC",
+                complete && !"KUBERNETES".equals(previous.get("domain")) ? "REPROCESSING" : "FULL_SYNC",
                 id);
     }
 

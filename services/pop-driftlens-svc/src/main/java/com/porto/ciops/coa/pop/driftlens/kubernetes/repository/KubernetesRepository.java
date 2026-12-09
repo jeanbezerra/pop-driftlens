@@ -41,6 +41,47 @@ public class KubernetesRepository {
         .optional();
   }
 
+  public com.porto.ciops.coa.pop.driftlens.provider.model.CollectionContext environmentContext(
+      UUID tenant, UUID environment) {
+    requireDynatrace(tenant, environment);
+    return jdbc.sql(
+            "SELECT base_url,secret_ref FROM pop_driftlens_svc.provider_environment WHERE"
+                + " tenant_id=:tenant AND id=:env AND enabled")
+        .param("tenant", tenant)
+        .param("env", environment)
+        .query(
+            (rs, n) ->
+                new com.porto.ciops.coa.pop.driftlens.provider.model.CollectionContext(
+                    tenant, environment, null, rs.getString(1), rs.getString(2), Json.read("{}")))
+        .single();
+  }
+
+  public Map<String, Object> environmentMetadata(UUID tenant, UUID environment) {
+    return jdbc.sql(
+            """
+            SELECT coalesce(c.id::text,'') AS id,coalesce(c.name,e.name) AS name,
+              e.enabled AND CASE WHEN e.secret_ref LIKE 'db:%' THEN
+                coalesce(c.enabled AND (c.expires_at IS NULL OR c.expires_at>now())
+                  AND c.provider_id='DYNATRACE' AND c.kind='API_TOKEN',false)
+                ELSE coalesce(e.secret_ref LIKE 'env:%',false) END AS usable
+            FROM pop_driftlens_svc.provider_environment e LEFT JOIN pop_driftlens_svc.provider_credential c
+              ON c.tenant_id=e.tenant_id AND e.secret_ref=concat('db:',c.id::text)
+            WHERE e.tenant_id=:tenant AND e.id=:env
+            """)
+        .param("tenant", tenant)
+        .param("env", environment)
+        .query(
+            (rs, n) ->
+                Map.<String, Object>of(
+                    "credentialId",
+                    rs.getString("id"),
+                    "credentialName",
+                    rs.getString("name"),
+                    "credentialUsable",
+                    rs.getBoolean("usable")))
+        .single();
+  }
+
   public JsonNode catalog(UUID tenant, UUID environment) {
     return jdbc.sql(
             "SELECT catalog::text FROM pop_driftlens_svc.kubernetes_connection WHERE"
@@ -53,12 +94,46 @@ public class KubernetesRepository {
         .orElse(Json.read("{}"));
   }
 
+  public Map<String, Object> connectionMetadata(UUID tenant, UUID environment) {
+    return jdbc.sql(
+            """
+            SELECT coalesce(c.id::text,'') AS "credentialId",
+                   coalesce(c.name,'') AS "credentialName",
+                   CASE WHEN k.secret_ref LIKE 'db:%' THEN
+                     coalesce(c.enabled AND (c.expires_at IS NULL OR c.expires_at>now())
+                       AND c.provider_id='DYNATRACE' AND c.kind='PLATFORM_TOKEN',false)
+                     ELSE true END AS "credentialUsable"
+            FROM pop_driftlens_svc.kubernetes_connection k
+            LEFT JOIN pop_driftlens_svc.provider_credential c
+              ON c.tenant_id=k.tenant_id AND k.secret_ref=concat('db:',c.id::text)
+            WHERE k.tenant_id=:tenant AND k.environment_id=:env
+            """)
+        .param("tenant", tenant)
+        .param("env", environment)
+        .query(
+            (rs, n) ->
+                Map.<String, Object>of(
+                    "credentialId",
+                    rs.getString("credentialId"),
+                    "credentialName",
+                    rs.getString("credentialName"),
+                    "credentialUsable",
+                    rs.getBoolean("credentialUsable")))
+        .optional()
+        .orElse(Map.of("credentialId", "", "credentialName", "", "credentialUsable", false));
+  }
+
   public void saveConnection(UUID tenant, UUID environment, String url, String ref) {
     jdbc.sql(
             "INSERT INTO"
                 + " pop_driftlens_svc.kubernetes_connection(tenant_id,environment_id,platform_url,secret_ref)"
                 + " VALUES (:tenant,:env,:url,:ref) ON CONFLICT(tenant_id,environment_id) DO UPDATE"
-                + " SET platform_url=:url,secret_ref=:ref,catalog='{}',checked_at=NULL")
+                + " SET platform_url=:url,secret_ref=:ref, catalog=CASE WHEN"
+                + " kubernetes_connection.platform_url=:url AND"
+                + " kubernetes_connection.secret_ref=:ref THEN kubernetes_connection.catalog ELSE"
+                + " '{}'::jsonb END, checked_at=CASE WHEN kubernetes_connection.platform_url=:url"
+                + " AND kubernetes_connection.secret_ref=:ref THEN kubernetes_connection.checked_at"
+                + " ELSE NULL END")
         .param("tenant", tenant)
         .param("env", environment)
         .param("url", url)
@@ -79,20 +154,6 @@ public class KubernetesRepository {
         .param("url", expected.url())
         .param("ref", expected.secretRef())
         .update();
-  }
-
-  public UUID definition(UUID tenant, UUID environment) {
-    return jdbc.sql(
-            "INSERT INTO"
-                + " pop_driftlens_svc.collection_definition(id,tenant_id,environment_id,domain,enabled)"
-                + " VALUES (:id,:tenant,:env,'KUBERNETES',false) ON"
-                + " CONFLICT(tenant_id,environment_id,domain) DO UPDATE SET enabled=false RETURNING"
-                + " id")
-        .param("id", UUID.randomUUID())
-        .param("tenant", tenant)
-        .param("env", environment)
-        .query(UUID.class)
-        .single();
   }
 
   public boolean heartbeat(UUID tenant, UUID execution) {
@@ -166,7 +227,7 @@ public class KubernetesRepository {
 
   public List<Map<String, Object>> analyses(
       AccessScope scope, UUID environment, UUID cursor, int limit) {
-    // UUID keyset is stable; all branches retain tenant and environment authorization.
+    // Most recent collection first; the cursor retains a deterministic tie-break and tenant scope.
     return jdbc.sql(
             "SELECT x.id,c.environment_id,e.name AS"
                 + " environment_name,x.status,x.requested_at,x.finished_at,x.error_code,x.config_snapshot::text"
@@ -178,7 +239,9 @@ public class KubernetesRepository {
                 + " pop_driftlens_svc.kubernetes_snapshot s ON s.execution_id=x.id AND"
                 + " s.tenant_id=x.tenant_id WHERE x.tenant_id=:tenant AND c.domain='KUBERNETES' AND"
                 + " c.environment_id IN (:ids) AND (:env::uuid IS NULL OR c.environment_id=:env)"
-                + " AND (:cursor::uuid IS NULL OR x.id>:cursor) ORDER BY x.id LIMIT :limit")
+                + " AND (:cursor::uuid IS NULL OR (x.requested_at,x.id)< (SELECT requested_at,id"
+                + " FROM pop_driftlens_svc.collection_execution WHERE tenant_id=:tenant AND"
+                + " id=:cursor)) ORDER BY x.requested_at DESC,x.id DESC LIMIT :limit")
         .param("tenant", scope.tenantId())
         .param(
             "ids", scope.environments().isEmpty() ? List.of(new UUID(0, 0)) : scope.environments())

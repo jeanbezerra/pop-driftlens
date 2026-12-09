@@ -23,9 +23,12 @@ services:
       DATABASE_URL: jdbc:postgresql://postgres:5432/pop_db?currentSchema=pop_driftlens_svc
       DATABASE_USER: driftlens
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD}
-      JWT_ISSUER: ${JWT_ISSUER:?Set JWT_ISSUER}
+      AUTH_MODE: ${AUTH_MODE:-local}
+      JWT_ISSUER: ${JWT_ISSUER:-}
       JWT_AUDIENCE: ${JWT_AUDIENCE:-driftlens}
       RAW_DIRECTORY: /app/raw
+      AUTH_DIRECTORY: /app/security/identity
+      CREDENTIAL_ENCRYPTION_KEY_FILE: /app/security/credential-master.key
     depends_on:
       postgres:
         condition: service_healthy
@@ -33,6 +36,8 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - raw-data:/app/raw
+      - security-data:/app/security
 volumes:
   postgres-data:
   raw-data:
+  security-data:

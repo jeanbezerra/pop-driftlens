@@ -19,13 +19,17 @@ public class ProviderCollectionCatalog {
                 .sorted(Comparator.comparing(c -> c.domain().name()))
                 .map(c -> new CollectionCapability(c.domain(), c.configurationFields(),
                         List.of("FULL_SYNC", "RECONCILIATION"), 60, 86400)).toList());
-        if (provider.equals("DYNATRACE")) result.add(new CollectionCapability(com.porto.ciops.coa.pop.driftlens.shared.model.DomainType.KUBERNETES, List.of(), List.of("ON_DEMAND"), 60, 86400));
+        if (provider.equals("DYNATRACE")) result.add(new CollectionCapability(com.porto.ciops.coa.pop.driftlens.shared.model.DomainType.KUBERNETES, com.porto.ciops.coa.pop.driftlens.provider.dynatrace.model.DynatraceCollectionFields.kubernetes(), List.of("FULL_SYNC"), 60, 86400));
         return List.copyOf(result);
     }
 
     public void validate(String provider, DomainType domain, JsonNode config) {
         var capability = capabilities(provider).stream().filter(c -> c.domain() == domain)
                 .findFirst().orElseThrow(() -> new IllegalArgumentException("Collector not available for this provider and domain"));
+        if (domain == DomainType.KUBERNETES) {
+            com.porto.ciops.coa.pop.driftlens.kubernetes.model.KubernetesCollectionConfig.read(config);
+            return;
+        }
         for (var field : capability.configurationFields()) {
             var value = config.get(field.key());
             if (value == null || value.isNull()) {

@@ -1,0 +1,68 @@
+<header class="page-heading">
+  <div><p class="breadcrumb">Explorar / Kubernetes</p><h1>Saúde dos clusters</h1><p class="muted">Consulte a saúde, a disponibilidade e os eventos registrados pelos coletores.</p></div>
+  <div class="button-group"><dl-provider value="DYNATRACE" />
+    <a routerLink="/coletas">Configurar coletores</a>
+  </div>
+</header>
+<dl-notice [message]="error()" /><dl-notice [message]="notice()" kind="info" />
+@if (analysis(); as a) {
+  <section class="panel kube-analysis-header">
+    <div><dl-button appearance="subtle" (pressed)="close()">Voltar às análises</dl-button><h2>{{ environmentName(a.environment_id) }}</h2>
+      <p class="small muted">{{ a.scope.clusterUid }} · {{ a.scope.from | date:'dd/MM/yyyy HH:mm' }} — {{ a.scope.to | date:'dd/MM/yyyy HH:mm' }}</p>
+      <p class="small">{{ a.scope.namespaces.length ? 'Namespaces: ' + a.scope.namespaces.join(', ') : 'Todos os namespaces acessíveis do cluster' }}</p>
+    </div><div class="button-group"><dl-status [value]="a.status" /><dl-button (pressed)="refresh()">Atualizar</dl-button>
+      @if (active(a.status) && session.can('COLLECTION_WRITE')) { <dl-button (pressed)="cancel()">Cancelar análise</dl-button> }</div>
+  </section>
+  @if (active(a.status)) { <dl-loading label="Consultando as fontes selecionadas. O resultado será salvo ao terminar…" /> }
+  @if (a.error_code) { <dl-notice [message]="'A execução terminou com o código ' + a.error_code + '. Verifique conexão e permissões antes de tentar novamente.'" /> }
+  @if (a.health; as health) {
+    <section class="kube-summary" aria-label="Resultado da análise">
+      <div class="panel kube-main-finding"><span class="eyebrow">Saúde no período</span><dl-status [value]="health.state" /><h2>{{ health.message }}</h2>
+        <p class="muted small">Avaliação DriftLens · {{ health.policyVersion }} · escopo selecionado</p></div>
+      <div class="panel kube-summary-card"><span>Cobertura das evidências</span><strong>{{ label(health.coverage) }}</strong><small class="muted">Dados ausentes não são tratados como zero.</small></div>
+      <div class="panel kube-summary-card"><span>Workloads com degradação</span><strong>{{ health.affectedWorkloads }}</strong><small class="muted">{{ health.totalWorkloads }} workloads na topologia observada</small></div>
+      <div class="panel kube-summary-card"><span>Estado observado na coleta</span><strong>{{ label(health.observationState) }}</strong><small class="muted">{{ a.observedAt | date:'dd/MM/yyyy HH:mm' }} · não representa todo o passado</small></div>
+    </section>
+    @if (health.reasons.length) { <div class="notice kube-explanation"><ul>@for (reason of health.reasons; track reason) { <li>{{ reason }}</li> }</ul></div> }
+    <details class="panel kube-coverage"><summary>Fontes, cobertura e limites da coleta</summary><div class="table-scroll" tabindex="0" aria-label="Cobertura das fontes"><table>
+      <thead><tr><th>Fonte</th><th>Cobertura</th><th>Registros</th><th>Leitura informada</th><th>Detalhe</th></tr></thead><tbody>
+        @for (source of a.coverage; track source.source) { <tr><td>{{ sourceLabels[source.source] || source.source }}</td><td>{{ label(source.status) }}</td><td>{{ source.records }}</td><td>{{ source.scannedBytes >= 0 ? (source.scannedBytes / 1048576).toFixed(2) + ' MiB' : 'Não informada' }}</td><td>{{ source.code || '—' }}</td></tr> }
+      </tbody></table></div></details>
+    <section class="panel kube-visual">
+      <div class="kube-toolbar"><nav class="kube-views" aria-label="Visões temporais">@for (view of views; track view.id) { <button type="button" [attr.aria-pressed]="mode() === view.id" [class.selected]="mode() === view.id" (click)="setMode(view.id)">{{ view.label }}</button> }</nav>
+        <div class="kube-local-filters"><label class="field">Namespace<select [(ngModel)]="namespace" (ngModelChange)="workload = ''; workloadSearch = ''; applyFilters()"><option value="">Todos no escopo</option>@for (ns of namespaceFilters(); track ns) { <option [value]="ns">{{ ns }}</option> }</select></label>
+          <dl-input label="Localizar workload" [(ngModel)]="workloadSearch" placeholder="Nome ou tipo do workload" />
+          <label class="field">Workload<select [(ngModel)]="workload" [disabled]="!namespace" (ngModelChange)="applyFilters()"><option value="">{{ namespace ? 'Todos no namespace' : 'Escolha um namespace' }}</option>@for (name of workloadChoices(); track name) { <option [value]="name">{{ name }}</option> }</select></label></div>
+      </div>
+      <h2>{{ mode() === 'health' ? 'Quando o escopo apresentou degradação?' : mode() === 'events' ? 'O que aconteceu com os recursos?' : mode() === 'availability' ? 'Como a readiness dos pods variou?' : 'Quando houve reinícios e OOM?' }}</h2>
+      @defer (on viewport) { <dl-kubernetes-chart [analysis]="a" [mode]="mode()" [namespace]="namespace" [workload]="workload" (selectedEvent)="inspectEvent($event)" /> } @placeholder { <p class="muted">Preparando as visualizações…</p> }
+    </section>
+    <section class="panel kube-evidence">
+      <div class="kube-toolbar"><div><h2>Evidências e recursos</h2><nav class="kube-views" aria-label="Tabela de evidências"><button type="button" [attr.aria-pressed]="evidenceType === 'events'" (click)="changeEvidence('events')">Eventos</button><button type="button" [attr.aria-pressed]="evidenceType === 'inventory'" (click)="changeEvidence('inventory')">Inventário observado</button></nav></div>
+        <dl-button (pressed)="columnsEditor.set(true)">Colunas</dl-button></div>
+      <form class="kube-search" (ngSubmit)="applyFilters()"><dl-input label="Pesquisar evidências" name="search" [(ngModel)]="search" placeholder="Motivo, recurso, mensagem ou UID" />
+        <label class="field">Tipo de recurso<select name="kind" [(ngModel)]="kind"><option value="">Todos os tipos</option>@for (k of ['CLUSTER','NAMESPACE','NODE','DEPLOYMENT','STATEFULSET','DAEMONSET','JOB','CRONJOB','REPLICASET','POD']; track k) { <option [value]="k">{{ k }}</option> }</select></label>
+        <label class="field">Por página<select name="limit" [(ngModel)]="limit"><option [ngValue]="25">25</option><option [ngValue]="50">50</option><option [ngValue]="100">100</option></select></label><dl-button type="submit" [busy]="evidenceLoading()">Pesquisar</dl-button></form>
+      <div class="table-scroll" tabindex="0" aria-label="Evidências da análise"><table><thead><tr>@for (column of visibleColumns(); track column.key) { <th scope="col">{{ column.label }}</th> }<th scope="col">Ações</th></tr></thead><tbody>
+        @if (evidenceType === 'events') {
+          @for (event of events(); track event.id) { <tr>@for (column of visibleColumns(); track column.key) { <td [attr.title]="cell(event, column.key)">{{ cell(event, column.key) }}</td> }<td><dl-button appearance="subtle" (pressed)="inspect(event)">Detalhes</dl-button></td></tr> }
+        } @else {
+          @for (resource of resources(); track resource.id) { <tr>@for (column of visibleColumns(); track column.key) { <td [attr.title]="cell(resource, column.key)">{{ cell(resource, column.key) }}</td> }<td><dl-button appearance="subtle" (pressed)="inspect(resource)">Detalhes</dl-button></td></tr> }
+        }
+      </tbody></table></div>
+      @if (!evidenceLoading() && !(evidenceType === 'events' ? events().length : resources().length)) { <p class="empty-state">Nenhum registro corresponde aos filtros nesta análise.</p> }
+      <div class="pagination"><span>Página {{ evidencePage() }} · filtros aplicados a todas as páginas</span><dl-button [disabled]="evidencePage() === 1 || evidenceLoading()" (pressed)="previous()">Anterior</dl-button><dl-button [disabled]="!nextEvidence() || evidenceLoading()" (pressed)="next()">Próxima</dl-button></div>
+    </section>
+  }
+} @else {
+  <section class="panel kube-history"><div class="kube-toolbar"><div><h2>Análises salvas</h2><p class="muted small">Reabrir um resultado não consulta o Dynatrace novamente.</p></div>
+    <div class="button-group"><label class="field">Ambiente<select [(ngModel)]="listEnvironment" (ngModelChange)="filterHistory()"><option value="">Todos os autorizados</option>@for (env of environments(); track env['id']) { <option [value]="env['id']">{{ env['name'] }}</option> }</select></label><dl-button [busy]="historyLoading()" (pressed)="loadHistory()">Atualizar</dl-button></div></div>
+    <div class="table-scroll" tabindex="0" aria-label="Análises salvas"><table><thead><tr><th>Cluster</th><th>Ambiente</th><th>Coleta solicitada em</th><th>Execução</th><th>Saúde</th><th>Ações</th></tr></thead><tbody>
+      @for (row of rows(); track row['id']) { <tr><td class="kube-cluster-id">{{ cluster(row) }}</td><td>{{ value(row,'environment_name') }}</td><td>{{ value(row,'requested_at') | date:'dd/MM/yyyy HH:mm' }}</td><td><dl-status [value]="row['status']" /></td><td>{{ label(value(row,'health_state')) }}</td><td><a [routerLink]="[]" [queryParams]="{analysis:value(row,'id')}">Abrir análise</a></td></tr> }
+    </tbody></table></div>
+    @if (!historyLoading() && !rows().length) { <div class="empty-state"><dl-icon name="chart" /><h3>Nenhuma análise salva neste escopo</h3><p>Configure um coletor Kubernetes em Coletas. Os resultados aparecerão aqui após a execução.</p></div> }
+    <div class="pagination"><span>Página {{ historyPage }}</span><dl-button [disabled]="historyPage === 1 || historyLoading()" (pressed)="historyPrevious()">Anterior</dl-button><dl-button [disabled]="!nextHistory() || historyLoading()" (pressed)="historyNext()">Próxima</dl-button></div>
+  </section>
+}
+@if (columnsEditor()) { <dl-modal title="Colunas da tabela" (closed)="columnsEditor.set(false)"><fieldset class="column-options"><legend>Informações visíveis</legend>@for (column of columns(); track column.key) { <label class="checkbox-field"><input type="checkbox" [checked]="visibleKeys().includes(column.key)" [disabled]="visibleKeys().length === 1 && visibleKeys().includes(column.key)" (change)="toggleColumn(column.key)" />{{ column.label }}</label> }</fieldset><dl-button appearance="primary" (pressed)="columnsEditor.set(false)">Concluir</dl-button></dl-modal> }
+@if (detail(); as d) { <dl-modal title="Detalhes da evidência" [wide]="true" (closed)="detail.set(null)"><div class="kube-detail-actions">@if (d['namespace']) { <dl-button (pressed)="relatedNamespace()">Explorar namespace</dl-button> }@if (d['workload']) { <dl-button (pressed)="relatedWorkload()">Explorar workload</dl-button> }</div><dl class="kube-detail">@for (entry of detailEntries(); track entry[0]) { <div><dt>{{ entry[0] }}</dt><dd>{{ entry[1] || '—' }}</dd></div> }</dl></dl-modal> }

@@ -1,7 +1,5 @@
 package com.porto.ciops.coa.pop.driftlens.kubernetes.service;
 
-import com.porto.ciops.coa.pop.driftlens.collection.model.CollectionSubmission;
-import com.porto.ciops.coa.pop.driftlens.collection.queue.ExecutionQueue;
 import com.porto.ciops.coa.pop.driftlens.collection.service.CollectionService;
 import com.porto.ciops.coa.pop.driftlens.kubernetes.model.KubernetesScope;
 import com.porto.ciops.coa.pop.driftlens.kubernetes.repository.KubernetesRepository;
@@ -21,8 +19,10 @@ import tools.jackson.databind.JsonNode;
 public class KubernetesAnalysisService {
   private final KubernetesRepository repository;
   private final DynatracePlatformClient client;
+  private final com.porto.ciops.coa.pop.driftlens.provider.dynatrace.kubernetes
+          .DynatraceClassicKubernetes
+      classic;
   private final DestinationPolicy destinations;
-  private final ExecutionQueue queue;
   private final CollectionService collections;
   private final AdministrativeAuditService audit;
   private final com.porto.ciops.coa.pop.driftlens.credential.service.CredentialService credentials;
@@ -31,17 +31,18 @@ public class KubernetesAnalysisService {
       KubernetesRepository repository,
       DynatracePlatformClient client,
       DestinationPolicy destinations,
-      ExecutionQueue queue,
       CollectionService collections,
       AdministrativeAuditService audit,
-      com.porto.ciops.coa.pop.driftlens.credential.service.CredentialService credentials) {
+      com.porto.ciops.coa.pop.driftlens.credential.service.CredentialService credentials,
+      com.porto.ciops.coa.pop.driftlens.provider.dynatrace.kubernetes.DynatraceClassicKubernetes
+          classic) {
     this.repository = repository;
     this.client = client;
     this.destinations = destinations;
-    this.queue = queue;
     this.collections = collections;
     this.audit = audit;
     this.credentials = credentials;
+    this.classic = classic;
   }
 
   private PlatformConnection connection(AccessScope a, UUID environment) {
@@ -56,13 +57,55 @@ public class KubernetesAnalysisService {
     a.requireEnvironment(environment);
     repository.requireDynatrace(a.tenantId(), environment);
     var c = repository.connection(a.tenantId(), environment);
+    if (c.isEmpty()) {
+      var metadata = repository.environmentMetadata(a.tenantId(), environment);
+      boolean usable = Boolean.TRUE.equals(metadata.get("credentialUsable"));
+      var catalog =
+          usable
+              ? classic.catalog(repository.environmentContext(a.tenantId(), environment))
+              : Json.read("{}");
+      return Map.of(
+          "configured",
+          usable,
+          "prepared",
+          usable,
+          "source",
+          "CLASSIC",
+          "credentialId",
+          metadata.get("credentialId"),
+          "credentialName",
+          metadata.get("credentialName"),
+          "platformUrl",
+          "",
+          "catalog",
+          catalog,
+          "scanLimitGbytes",
+          0,
+          "maxQueries",
+          40,
+          "maxHours",
+          24);
+    }
+    var catalog = repository.catalog(a.tenantId(), environment);
+    var metadata = repository.connectionMetadata(a.tenantId(), environment);
     return Map.of(
+        "source",
+        "PLATFORM",
         "configured",
         c.isPresent(),
+        "prepared",
+        c.isPresent()
+            && Boolean.TRUE.equals(metadata.get("credentialUsable"))
+            && catalog.path("clusters").isArray()
+            && !catalog.path("clusters").isEmpty(),
+        "credentialId",
+        metadata.get("credentialId"),
+        "credentialName",
+        metadata.get("credentialName"),
         "platformUrl",
         c.map(PlatformConnection::url).orElse(""),
         "catalog",
-        repository.catalog(a.tenantId(), environment),
+        catalog,
         "scanLimitGbytes",
         client.scanLimitGbytes(),
         "maxQueries",
@@ -85,6 +128,10 @@ public class KubernetesAnalysisService {
   }
 
   public JsonNode discover(AccessScope a, UUID environment) {
+    a.requireEnvironment(environment);
+    repository.requireDynatrace(a.tenantId(), environment);
+    if (repository.connection(a.tenantId(), environment).isEmpty())
+      return classic.catalog(repository.environmentContext(a.tenantId(), environment));
     var c = connection(a, environment);
     var budget = new PlatformQueryBudget();
     Instant to = Instant.now(), from = to.minus(Duration.ofHours(2));
@@ -185,6 +232,10 @@ public class KubernetesAnalysisService {
   }
 
   public Map<String, Object> namespaces(AccessScope a, UUID environment, String cluster) {
+    a.requireEnvironment(environment);
+    repository.requireDynatrace(a.tenantId(), environment);
+    if (repository.connection(a.tenantId(), environment).isEmpty())
+      return classic.namespaces(repository.environmentContext(a.tenantId(), environment), cluster);
     var c = connection(a, environment);
     var result =
         client.query(
@@ -203,23 +254,6 @@ public class KubernetesAnalysisService {
         names.stream().limit(500).toList(),
         "partial",
         result.partial() || names.size() > 500);
-  }
-
-  @Transactional
-  public UUID submit(AccessScope a, KubernetesScope scope) {
-    connection(a, scope.environmentId());
-    var catalog = repository.catalog(a.tenantId(), scope.environmentId());
-    boolean found = false;
-    for (var cluster : catalog.path("clusters"))
-      if (cluster.path("uid").asText().equals(scope.clusterUid())) found = true;
-    if (!found) throw new IllegalArgumentException("Verify access and choose a discovered cluster");
-    UUID definition = repository.definition(a.tenantId(), scope.environmentId());
-    UUID id = UUID.randomUUID();
-    queue.submit(
-        new CollectionSubmission(
-            id, a.tenantId(), definition, "FULL_SYNC", null, Json.read(Json.write(scope))));
-    audit.record(a, "KUBERNETES_ANALYSIS", id);
-    return id;
   }
 
   public CursorPage analyses(AccessScope a, UUID environment, UUID cursor, int limit) {

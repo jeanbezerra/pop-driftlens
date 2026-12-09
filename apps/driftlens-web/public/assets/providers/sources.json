@@ -1,0 +1,23 @@
+[
+  {
+    "file": "dynatrace.svg",
+    "source": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/dynatrace/dynatrace-original.svg",
+    "version": "2.18.0",
+    "sha256": "bf6934f34f64ee48ce4b3d939cb3d4ec2f2bcbf3013762ec772c32ae5150f91e",
+    "bytes": 1713
+  },
+  {
+    "file": "datadog.svg",
+    "source": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/datadog/datadog-original.svg",
+    "version": "2.18.0",
+    "sha256": "37536bdc59abe690f2f7b8b7913b9d761dfd70d9b8fda19e3faf0b3924b29496",
+    "bytes": 3463
+  },
+  {
+    "file": "newrelic.svg",
+    "source": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/newrelic/newrelic-original.svg",
+    "version": "2.18.0",
+    "sha256": "c5aa6bf54be1e98987cde7ca64b96697f4e1c6cb476042e2f4af17a2520b2637",
+    "bytes": 2473
+  }
+]
